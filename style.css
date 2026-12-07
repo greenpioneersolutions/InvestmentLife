@@ -183,3 +183,8 @@ button.big{min-height:56px;font-size:18px;padding:0 22px}
 /* host controls: QR code for moving the controls to a phone */
 .gmsec .qr svg{width:100%;height:auto;display:block}
 .gmsec details summary{list-style-position:inside}
+.pausebig{position:fixed;left:50%;top:18px;transform:translateX(-50%);z-index:40;background:var(--sun);color:#2b2200;font:800 clamp(28px,4vw,56px) Sora,sans-serif;padding:10px 36px;border-radius:999px;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.pausebig[hidden]{display:none}
+.bidrow{margin-top:6px;font-size:14px;display:flex;align-items:center;gap:6px}
+.bidrow .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
+button.buy.bid{background:var(--sun);border-color:var(--sun);color:#2b2200}

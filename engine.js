@@ -1,5 +1,5 @@
 // Neo Harbor game engine. The host runs the Game. Phones import the helpers to show numbers.
-export const RULES = { START: 20000, RAISE: 5000, SLOTS: 5, SELL: 0.9 };
+export const RULES = { START: 20000, RAISE: 5000, SLOTS: 5, SELL: 0.9, BID: 1000, HOLD: 15 };
 export const IND = [
   { s: 'TRVL', n: 'Travel', d: 'Skyport', c: '#22c3e6', v: 6, cap: 3, x: 20, y: 20, w: 230, h: 170 },
   { s: 'TECH', n: 'Tech', d: 'Circuit Row', c: '#5b8cff', v: 6, cap: 3, x: 265, y: 20, w: 240, h: 170 },
@@ -33,7 +33,7 @@ const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v)
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const cleanName = n => String(n || '').trim().slice(0, 14);
-export const howTo = () => [`Everyone starts with ${money(RULES.START)} and saves ${money(RULES.RAISE)} a year.`, 'Each year you get secret tips, then a timed deal market. First come, first served.', 'Businesses earn sales minus costs every quarter. In a slump sales fall but costs stay.', 'Crowded districts split their customers. Spread out and buy when others are scared.', 'Richest after the last year wins.'];
+export const howTo = () => [`Everyone starts with ${money(RULES.START)} and saves ${money(RULES.RAISE)} a year.`, `Each year you get secret tips, then a timed deal market. The first buyer holds a business, but anyone can outbid them by ${money(RULES.BID)} until the clock runs out. Bids can't be taken back.`, 'Businesses earn sales minus costs every quarter. In a slump sales fall but costs stay.', 'Crowded districts split their customers. Spread out and buy when others are scared.', 'Richest after the last year wins.'];
 export const pc = n => (n >= 0 ? '+' : '') + Math.round(n) + '%';
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -153,8 +153,10 @@ export class Game {
     if (d.s === 'BOND' || d.s === 'GOLD') pr = econ(G, d).profit; else { const save = G.H[d.s]; G.H[d.s] = save * (1 + this.signal(p, d.s)); pr = econ(G, d, p.pers === 'hot' ? 0 : 1).profit; G.H[d.s] = save }
     let y = 4 * pr / d.price; const h = G.H[d.s]; if (p.pers === 'hot') y += (h - 100) / 400; if (p.pers === 'value') y += (100 - h) / 300; if (p.pers === 'safe') { if (d.s === 'BOND' || d.s === 'GOLD') y += .08; if (d.s === 'COIN') y -= .3 } if (p.pers === 'wild' && (d.s === 'COIN' || d.s === 'TECH')) y += .06;
     if (p.opps.some(o => o.s === d.s)) y -= p.pers === 'hot' ? 0 : .05; return y + rnd(-.02, .02) }
-  botBuy(p) { const G = this.G; if (p.opps.length >= RULES.SLOTS) return; const buffer = { safe: 6000, wild: 0, hot: 500, tipster: 1500, value: 2500 }[p.pers], min = { safe: .1, wild: .08, hot: .06, tipster: .1, value: .12 }[p.pers];
-    const opts = G.deals.filter(d => !d.owner && d.price <= p.cash - buffer).map(d => [d, this.botScore(p, d)]).filter(x => x[1] > min).sort((a, b) => b[1] - a[1]); if (opts.length) this.buyDeal(p, opts[0][0]) }
+  botBuy(p, canBid) { const G = this.G; if (p.opps.length >= RULES.SLOTS) return; const buffer = { safe: 6000, wild: 0, hot: 500, tipster: 1500, value: 2500 }[p.pers], min = { safe: .1, wild: .08, hot: .06, tipster: .1, value: .12 }[p.pers];
+    const opts = G.deals.filter(d => !d.owner && d.price <= p.cash - buffer).map(d => [d, this.botScore(p, d)]).filter(x => x[1] > min).sort((a, b) => b[1] - a[1]); if (opts.length) return this.buyDeal(p, opts[0][0]);
+    // Sometimes a computer player gets into a bidding war, if the business still looks good at the higher price.
+    if (!canBid || Math.random() > .4) return; const bids = G.deals.filter(d => d.owner && d.owner !== p.id && d.price + RULES.BID <= p.cash - buffer).map(d => [d, this.botScore(p, { ...d, price: d.price + RULES.BID })]).filter(x => x[1] > min + .02).sort((a, b) => b[1] - a[1]); if (bids.length) this.outbid(p, bids[0][0]) }
   botPrune(p) { const G = this.G; for (const o of [...p.opps]) { const pr = econ(G, o).profit, h = G.H[o.s]; let sell = false;
     if (pr < 0 && p.pers !== 'value' && Math.random() < .7) sell = true; if (p.pers === 'value' && h > 140) sell = true; if (p.pers === 'hot' && h < 90) sell = true; if (this.signal(p, o.s) < -.2 && p.pers !== 'value' && Math.random() < .5) sell = true;
     if (sell) this.sellOpp(p, o) } }
@@ -163,7 +165,20 @@ export class Game {
     if (!b.opps.length) return null; const t = pick(b.opps); return { id: nid(), b: b.id, kind: 'swap', o: o.id, t: t.id, text: `${b.name} offers their ${t.n} in ${BY[t.s].d} for your ${o.n} in ${BY[o.s].d}.` } }
 
   // ---- shared actions ----
-  buyDeal(p, d) { const G = this.G; if (d.owner || p.cash < d.price || p.opps.length >= RULES.SLOTS) return false; d.owner = p.id; p.cash -= d.price; p.opps.push({ id: nid(), n: d.n, s: d.s, P0: d.P0, p0: d.p0, paid: d.price, y: G.year, earned: 0, boughtH: G.H[d.s] }); this.log(p, `bought the ${d.n} in ${BY[d.s].d} for ${money(d.price)}.`); this.changed(); return true }
+  buyDeal(p, d, how) { const G = this.G; if (d.owner || p.cash < d.price || p.opps.length >= RULES.SLOTS) return false; if (d.list == null) d.list = d.price; d.owner = p.id; p.cash -= d.price; const o = { id: nid(), n: d.n, s: d.s, P0: d.P0, p0: d.p0, paid: d.price, y: G.year, earned: 0, boughtH: G.H[d.s] }; p.opps.push(o); d.opp = o.id; this.log(p, how || `bought the ${d.n} in ${BY[d.s].d} for ${money(d.price)}.`); this.changed(); return true }
+  // Outbid the current holder while the market is open: they get their money back, the new bidder pays more. No take-backs.
+  outbid(p, d, all) { const G = this.G, prev = G.players.find(x => x.id === d.owner);
+    if (G.phase !== 'market' || G.paused || !d.owner || d.owner === p.id || p.opps.length >= RULES.SLOTS) return false;
+    let amt = d.price + RULES.BID; if (p.cash < amt) { if (!all || p.cash <= d.price) return false; amt = Math.floor(p.cash) }
+    if (d.list == null) d.list = d.price;
+    if (prev) { const o = prev.opps.find(x => x.id === d.opp); if (o) { prev.opps = prev.opps.filter(x => x !== o); prev.cash += o.paid } prev.ready = false;
+      if (prev.bot) { const P = PACES[G.pace]; (prev.buyAt = prev.buyAt || []).push(P.market - G.left + ri(3, 7)) } else this.note(prev, `${p.name} outbid you on the ${d.n}! It's ${money(amt)} now. Bid again on the Market tab.`) }
+    d.owner = null; d.price = amt; d.bids = (d.bids || 0) + 1;
+    this.buyDeal(p, d, `outbid ${prev ? prev.name : 'someone'} for the ${d.n}: ${money(amt)}.`);
+    if (G.left < RULES.HOLD) { G.left = RULES.HOLD; this.headline(`Bidding war on the ${d.n}! The clock holds at ${RULES.HOLD} seconds so everyone can answer.`, 'BIDDING WAR') }
+    return true }
+  // A business still being bid on can't be sold or traded until the market closes.
+  bidding(o) { const G = this.G; return !!o && G.phase === 'market' && G.deals.some(d => d.opp === o.id) }
   sellOpp(p, o) { const G = this.G; p.opps = p.opps.filter(x => x !== o); const v = value(G, o) * RULES.SELL; p.cash += v; this.log(p, `sold their ${o.n} for ${money(v)}.`); this.changed() }
   tipAsk(p) { return p.ask || (p.ask = Math.round(({ safe: 700, wild: 300, hot: 500, tipster: 900, value: 500 }[p.pers] + rnd(-100, 150)) / 50) * 50) }
   swapOk(bot, give, get) { const worth = o => value(this.G, o) + 4 * econ(this.G, o).profit * (1 + this.signal(bot, o.s) * 2); return worth(give) >= worth(get) * 1.05 }
@@ -173,25 +188,29 @@ export class Game {
     const G = this.G, p = G.players.find(x => x.id === id && !x.bot); if (!p) return; p.seen = Date.now();
     const canTrade = G.phase === 'tips' || G.phase === 'market';
     if (m.t === 'ready' && canTrade) { p.ready = !!m.on; this.changed(); this.checkReady(); return }
-    if (m.t === 'buy') { const d = G.deals.find(x => x.id === m.deal); if (G.phase !== 'market') return this.note(p, 'The market is not open yet.'), this.changed(); if (!d) return; if (d.owner && d.owner !== p.id) { const w = G.players.find(x => x.id === d.owner); this.note(p, `Too slow! ${w ? w.name : 'Someone'} got the ${d.n} first.`); this.changed(); return } if (!this.buyDeal(p, d)) { this.note(p, 'You cannot afford that one or your slots are full.'); this.changed() } return }
-    if (m.t === 'sell' && canTrade) { const o = p.opps.find(x => x.id === m.opp); if (o) { this.sellOpp(p, o); this.note(p, `Sold your ${o.n} to the bank.`) } return }
+    if (G.paused && ['buy', 'bid', 'sell', 'tip', 'swap', 'swapReply', 'offerReply'].includes(m.t)) { this.note(p, 'The game is paused. Hold on until the host resumes.'); this.changed(); return }
+    if (m.t === 'bid') { const d = G.deals.find(x => x.id === m.deal); if (G.phase !== 'market' || !d) return; if (d.price !== m.at) { this.note(p, `Someone bid first. The ${d.n} is ${money(d.price)} now.`); this.changed(); return }
+      if (!d.owner) { if (!this.buyDeal(p, d)) { this.note(p, 'You cannot afford that one or your slots are full.'); this.changed() } return }
+      if (d.owner === p.id) return; if (!this.outbid(p, d, m.all)) { this.note(p, 'You cannot cover that bid or your slots are full.'); this.changed() } return }
+    if (m.t === 'buy') { const d = G.deals.find(x => x.id === m.deal); if (G.phase !== 'market') return this.note(p, 'The market is not open yet.'), this.changed(); if (!d) return; if (d.owner && d.owner !== p.id) { const w = G.players.find(x => x.id === d.owner); this.note(p, `${w ? w.name : 'Someone'} got the ${d.n} first. You can still outbid them.`); this.changed(); return } if (!this.buyDeal(p, d)) { this.note(p, 'You cannot afford that one or your slots are full.'); this.changed() } return }
+    if (m.t === 'sell' && canTrade) { const o = p.opps.find(x => x.id === m.opp); if (this.bidding(o)) { this.note(p, 'Bidding is still open on that one. You can sell it after the market closes.'); this.changed(); return } if (o) { this.sellOpp(p, o); this.note(p, `Sold your ${o.n} to the bank.`) } return }
     if (m.t === 'tip' && canTrade) { const b = G.players.find(x => x.id === m.from && x.bot); if (!b || b.soldTip) return; const ask = this.tipAsk(b); if (p.cash < ask) return; p.cash -= ask; b.cash += ask; b.soldTip = true; const tip = { ...pick(b.tips), from: b.name }; p.known.push(tip); this.log(p, `bought a tip from ${b.name}.`); this.note(p, `New tip from ${b.name}: ${tip.text}`); this.changed(); return }
     if (m.t === 'swap' && canTrade) {
-      const q = G.players.find(x => x.id === m.to), give = p.opps.find(o => o.id === m.give), get = q && q.opps.find(o => o.id === m.get); if (!q || !give || !get || q === p) return;
+      const q = G.players.find(x => x.id === m.to), give = p.opps.find(o => o.id === m.give), get = q && q.opps.find(o => o.id === m.get); if (!q || !give || !get || q === p) return; if (this.bidding(give) || this.bidding(get)) { this.note(p, 'Bidding is still open on one of those. Trade it after the market closes.'); this.changed(); return }
       if (q.bot) { if (this.swapOk(q, give, get)) { this.doSwap(p, give, q, get); this.note(p, `${q.name} said yes! The ${get.n} is yours.`) } else this.note(p, `${q.name}: ${pick(['No thanks. I like what I have.', `Not for my ${get.n}. Sweeten it.`, 'My tips say keep it.', 'Ha. Nice try.'])}`); this.changed(); return }
       (G.swapsIn[q.id] = G.swapsIn[q.id] || []).push({ id: nid(), from: p.id, give: give.id, get: get.id, text: `${p.name} offers their ${give.n} for your ${get.n}.` }); this.note(p, `Offer sent to ${q.name}.`); this.note(q, `${p.name} sent you a trade offer.`); this.changed(); return }
     if (m.t === 'swapReply') { const list = G.swapsIn[p.id] || [], s = list.find(x => x.id === m.id); if (!s) return; G.swapsIn[p.id] = list.filter(x => x !== s); const a = G.players.find(x => x.id === s.from), give = a && a.opps.find(o => o.id === s.give), get = p.opps.find(o => o.id === s.get);
-      if (m.accept && a && give && get && canTrade) { this.doSwap(a, give, p, get); this.note(a, `${p.name} accepted your trade!`) } else if (a) { this.note(a, `${p.name} turned down your trade.`) } this.changed(); return }
+      if (m.accept && (this.bidding(give) || this.bidding(get))) { this.note(p, 'Bidding is still open on one of those. Try again after the market closes.'); if (a) this.note(a, `${p.name} couldn't take your trade while bidding was open.`) } else if (m.accept && a && give && get && canTrade) { this.doSwap(a, give, p, get); this.note(a, `${p.name} accepted your trade!`) } else if (a) { this.note(a, `${p.name} turned down your trade.`) } this.changed(); return }
     if (m.t === 'offerReply') { const o = G.offers[p.id]; if (!o || o.id !== m.id) return; delete G.offers[p.id]; const b = G.players.find(x => x.id === o.b), mine = p.opps.find(x => x.id === o.o);
-      if (m.accept && b && mine && canTrade) { if (o.kind === 'buy' && b.cash >= o.cash && b.opps.length < RULES.SLOTS) { p.opps = p.opps.filter(x => x !== mine); b.opps.push(mine); p.cash += o.cash; b.cash -= o.cash; p.swaps++; b.swaps++; this.log(p, `sold their ${mine.n} to ${b.name} for ${money(o.cash)}.`) } else if (o.kind === 'swap') { const t = b.opps.find(x => x.id === o.t); if (t) this.doSwap(p, mine, b, t) } }
+      if (m.accept && b && mine && canTrade && !this.bidding(mine)) { if (o.kind === 'buy' && b.cash >= o.cash && b.opps.length < RULES.SLOTS) { p.opps = p.opps.filter(x => x !== mine); b.opps.push(mine); p.cash += o.cash; b.cash -= o.cash; p.swaps++; b.swaps++; this.log(p, `sold their ${mine.n} to ${b.name} for ${money(o.cash)}.`) } else if (o.kind === 'swap') { const t = b.opps.find(x => x.id === o.t); if (t) this.doSwap(p, mine, b, t) } }
       this.changed(); return }
   }
-  checkReady() { const G = this.G, hs = this.humans.filter(p => this.online(p)); if (hs.length && hs.every(p => p.ready)) { if (G.phase === 'tips') this.openMarket(); else if (G.phase === 'market') this.closeMarket() } }
+  checkReady() { const G = this.G; if (G.paused) return; const hs = this.humans.filter(p => this.online(p)); if (hs.length && hs.every(p => p.ready)) { if (G.phase === 'tips') this.openMarket(); else if (G.phase === 'market') this.closeMarket() } }
 
   // ---- phases ----
   openMarket() { const G = this.G, P = PACES[G.pace]; if (G.phase !== 'tips') return; G.phase = 'market'; G.left = P.market; G.players.forEach(p => p.ready = false);
     G.players.filter(p => p.bot).forEach(p => { const speed = { hot: .25, wild: .35, tipster: .5, value: .7, safe: .75 }[p.pers]; p.buyAt = [0, 1, 2].map(k => Math.round(clamp(P.market * speed * rnd(.4, 1.3) + k * rnd(3, 7), 8, P.market - 2))) });
-    G.news = 'The deal market is open. Buy on your phone. First come, first served.'; this.log(null, 'The deal market is open.'); this.changed() }
+    G.news = 'The deal market is open. Buy on your phone. Anyone can outbid you until the clock runs out.'; this.log(null, 'The deal market is open.'); this.changed() }
   closeMarket() { const G = this.G; if (G.phase !== 'market') return; for (let r = 0; r < 2; r++) G.players.filter(p => p.bot).forEach(p => { if (r === 0 || Math.random() < .6) this.botBuy(p) });
     G.phase = 'year'; G.q = 0; G.left = 1; G.players.forEach(p => p.ready = false); G.news = `Year ${G.year} begins. Watch the city.`; this.log(null, 'The deal market closes. The year begins.'); this.changed() }
   quarter(q) { const G = this.G, ev = G._qs[q], mv = {};
@@ -259,12 +278,12 @@ export class Game {
       tips: this.humans.map(p => ({ id: p.id, name: p.name, color: p.color, known: p.known.map(t => t.text) })) } }
   hostAction(a) { const G = this.G;
     if (a === 'start') return this.start();
-    if (a === 'pause') { G.paused = !G.paused; G.news = G.paused ? 'Paused by the host.' : G.news.replace('Paused by the host.', ''); this.changed(); return }
+    if (a === 'pause') { if (G.phase === 'lobby' || G.phase === 'over') return; G.paused = !G.paused; if (G.paused) { G.newsBefore = [G.news, G.newsTag]; G.news = 'Hold on a moment. The host will resume the game soon.'; G.newsTag = 'PAUSED' } else { if (G.newsTag === 'PAUSED' && G.newsBefore) [G.news, G.newsTag] = G.newsBefore; else if (G.newsTag === 'PAUSED') G.newsTag = 'NEWS'; G.newsBefore = null } this.changed(); if (!G.paused) this.checkReady(); return }
     if (a === 'next') { if (G.phase === 'tips') this.openMarket(); else if (G.phase === 'market') this.closeMarket(); else if (G.phase === 'year') { while (G.q < 4) { this.quarter(G.q); G.q++ } this.endYear() } else if (G.phase === 'review') this.nextYear(); return }
   }
   tick() { const G = this.G; if (G.paused || G.phase === 'lobby' || G.phase === 'over') return; const P = PACES[G.pace];
     G.left--;
-    if (G.phase === 'market') { const el = P.market - G.left; G.players.filter(p => p.bot).forEach(p => { if (p.buyAt && p.buyAt.includes(el)) this.botBuy(p) }) }
+    if (G.phase === 'market') { const el = P.market - G.left; G.players.filter(p => p.bot).forEach(p => { if (p.buyAt && p.buyAt.includes(el)) this.botBuy(p, true) }) }
     if (G.left <= 0) { if (G.phase === 'tips') return this.openMarket(); if (G.phase === 'market') return this.closeMarket(); if (G.phase === 'review') return this.nextYear();
       if (G.phase === 'year') { if (G.q < 4) { this.quarter(G.q); G.q++; G.left = P.quarter; return } return this.endYear() } }
   }

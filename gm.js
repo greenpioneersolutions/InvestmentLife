@@ -8,9 +8,9 @@ export async function runGM(app, code, pin) {
   const id = 'gm-' + Math.random().toString(36).slice(2, 8);
   let S = null, V = null, sel = 'TECH', ev = '0', flashS = 'any', deadline = 0, net, bad = false;
   const $ = s => document.getElementById(s);
-  app.innerHTML = `${localNote()}<div class="gm"><header class="gmhead"><div><h1>Game <span>Master</span> · ${esc(code)}</h1><div class="sub" id="gsub">Connecting…</div></div><div class="ph-time" id="gtime" style="font:800 24px Sora"></div></header><div id="gbody"><p class="note" style="padding:20px">Looking for game ${esc(code)}. Keep the host screen open.</p></div></div>`;
+  app.innerHTML = `${localNote()}<div class="gm"><header class="gmhead"><div><h1>Game <span>Master</span> · ${esc(code)}</h1><div class="sub" id="gsub">Connecting…</div></div><div style="display:flex;gap:8px;align-items:center"><div class="ph-time" id="gtime" style="font:800 24px Sora"></div><button id="gpause" data-g="pause" hidden>⏸ Pause</button></div></header><div id="gbody"><p class="note" style="padding:20px">Looking for game ${esc(code)}. Keep the host screen open.</p></div></div>`;
   const act = a => net.send({ t: 'gmAct', id, pin, a });
-  const clock = () => { if (!S || !['tips', 'market', 'review'].includes(S.phase) || S.paused) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` };
+  const clock = () => { if (S && S.paused && S.phase !== 'lobby' && S.phase !== 'over') return '⏸'; if (!S || !['tips', 'market', 'review'].includes(S.phase)) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` };
   const biz = IND.filter(x => x.cap < 99);
   // A QR code that opens these same controls on a phone, already signed in. This page is never on the shared screen.
   const phoneURL = (() => { const u = new URL(location.href); u.search = '?gm=' + code + (mode() === 'local' && new URLSearchParams(location.search).has('local') ? '&local' : ''); u.hash = 'pin=' + pin; return u.toString() })();
@@ -27,6 +27,7 @@ export async function runGM(app, code, pin) {
 
   function render() { if (!S) return; const body = $('gbody'); if (body.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     const live = S.phase !== 'lobby' && S.phase !== 'over', mk = S.phase === 'market', r = ranked(S), lead = r[0], last = r.at(-1);
+    const gp = $('gpause'); gp.hidden = !live; gp.textContent = S.paused ? '▶ Resume' : '⏸ Pause'; gp.className = S.paused ? 'sun' : '';
     $('gsub').textContent = `${S.paused ? 'PAUSED · ' : ''}${{ lobby: 'Lobby', tips: `Year ${S.year} · Tips and trades`, market: `Year ${S.year} · Market open`, year: `Year ${S.year} · Q${Math.max(1, S.q)}`, review: `Year ${S.year} · Results`, over: 'Game over' }[S.phase]} · City ${cityMood(S)}`;
     const nextLabel = { tips: 'Open the market', market: 'Close the market', year: 'Skip to results', review: 'Start next year' }[S.phase];
     const dis = live ? '' : 'disabled';

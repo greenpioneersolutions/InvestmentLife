@@ -18,24 +18,27 @@ export async function runPlayer(app, code, name) {
   const priv = () => (S && S.priv && S.priv[id]) || { known: [], swapsIn: [] };
   const send = a => net && net.send({ t: 'act', id, a });
 
-  function clock() { if (!S || !['tips', 'market', 'review'].includes(S.phase) || S.paused) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
+  function clock() { if (S && S.paused && S.phase !== 'lobby' && S.phase !== 'over') return '⏸'; if (!S || !['tips', 'market', 'review'].includes(S.phase)) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
   function paintClock() { const t = $('ptime'); t.textContent = clock(); t.classList.toggle('hot', S && S.phase === 'market' && (deadline - Date.now()) < 10500) }
 
   function dealCard(d, m) { const e = econ(S, d, 1), y = Math.round(4 * e.profit / d.price * 100), n = count(S, d.s), c = cap(S, d.s);
     const warn = BY[d.s].cap < 99 && n + 1 > c ? `Crowded if you buy: ${n + 1} businesses, room for ${c}. Everyone there earns less.` : '';
     const tag = d.price < d.P0 * .93 ? ['Bargain', 'var(--up)'] : d.price > d.P0 * 1.1 ? ['Hot price', 'var(--down)'] : null;
-    const own = d.owner && S.players.find(p => p.id === d.owner), mk = S.phase === 'market';
-    const btn = own ? `<div class="soldto" style="background:${own.color}">${own.id === id ? 'Yours!' : 'Sold to ' + esc(own.name)}</div>`
-      : pending[d.id] ? `<button class="buy" disabled>Buying…</button>`
-      : `<button class="buy" data-a="buy" data-id="${d.id}" ${!mk || m.cash < d.price || m.opps.length >= RULES.SLOTS ? 'disabled' : ''}>${!mk ? 'Market opens soon' : m.opps.length >= RULES.SLOTS ? 'Your slots are full' : m.cash < d.price ? 'Not enough cash' : 'Buy for ' + money(d.price)}</button>`;
-    return `<div class="deal ${own ? 'sold' : ''}" style="--c:${BY[d.s].c}${d.flash && !own ? ';box-shadow:0 0 0 4px var(--sun)' : ''}">${d.flash ? '<b style="font:800 13px Sora;color:#c77700">⚡ FLASH SALE</b>' : ''}<span class="k" style="color:${BY[d.s].c}">${BY[d.s].d} · ${BY[d.s].n} · ${heat(S, d.s)[0]}</span><h3>${esc(d.n)}</h3><div class="row"><span>Price${tag ? ` <b style="font:700 12px Inter;color:${tag[1]}">${tag[0]}</b>` : ''}</span><b>${money(d.price)}</b></div><div class="row pl ${e.profit < 0 ? 'neg' : ''}"><span>Profit each quarter now</span><b>${e.profit >= 0 ? '+' : ''}${money(e.profit)}</b></div><div class="math">${d.s === 'BOND' ? 'Fixed interest. Never changes.' : `${money(e.rev)} sales minus ${money(e.cost)} costs · ${y}% back a year`}</div>${warn ? `<div class="warn">${warn}</div>` : ''}${btn}</div>` }
+    const own = d.owner && S.players.find(p => p.id === d.owner), mk = S.phase === 'market', live = mk && !S.paused, full = m.opps.length >= RULES.SLOTS;
+    const nb = d.price + RULES.BID, allIn = m.cash < nb && m.cash > d.price, wait = pending[d.id] === (d.owner || '') + '|' + d.price;
+    const btn = own && own.id === id ? `<div class="soldto" style="background:${own.color}">Yours!${mk ? ' For now' : ''}</div>${mk ? '<p class="note" style="margin:4px 0 0;text-align:center">You hold the top bid. Others can outbid you until the market closes.</p>' : ''}`
+      : own && !mk ? `<div class="soldto" style="background:${own.color}">Sold to ${esc(own.name)}</div>`
+      : wait ? `<button class="buy" disabled>${own ? 'Bidding…' : 'Buying…'}</button>`
+      : own ? `<div class="bidrow"><span><i class="dot" style="background:${own.color}"></i> ${esc(own.name)} holds it at <b>${money(d.price)}</b></span></div><button class="buy bid" data-a="bid" data-id="${d.id}" data-at="${d.price}" ${allIn ? 'data-all="1"' : ''} ${!live || full || (m.cash < nb && !allIn) ? 'disabled' : ''}>${S.paused ? 'Paused' : full ? 'Your slots are full' : m.cash < nb && !allIn ? 'Not enough cash to bid' : allIn ? `Bid all your cash: ${money(Math.floor(m.cash))}` : `Outbid: ${money(nb)}`}</button>`
+      : `<button class="buy" data-a="bid" data-id="${d.id}" data-at="${d.price}" ${!live || m.cash < d.price || full ? 'disabled' : ''}>${S.paused && mk ? 'Paused' : !mk ? 'Market opens soon' : full ? 'Your slots are full' : m.cash < d.price ? 'Not enough cash' : 'Buy for ' + money(d.price)}</button>`;
+    return `<div class="deal ${own ? 'sold' : ''}" style="--c:${BY[d.s].c}${d.flash && !own ? ';box-shadow:0 0 0 4px var(--sun)' : ''}">${d.flash ? '<b style="font:800 13px Sora;color:#c77700">⚡ FLASH SALE</b>' : ''}<span class="k" style="color:${BY[d.s].c}">${BY[d.s].d} · ${BY[d.s].n} · ${heat(S, d.s)[0]}</span><h3>${esc(d.n)}</h3><div class="row"><span>${d.bids ? 'Top bid' : 'Price'}${tag ? ` <b style="font:700 12px Inter;color:${tag[1]}">${tag[0]}</b>` : ''}</span><b>${money(d.price)}</b></div>${d.bids ? `<div class="math">Listed at ${money(d.list)} · ${d.bids} outbid${d.bids === 1 ? '' : 's'} so far</div>` : ''}<div class="row pl ${e.profit < 0 ? 'neg' : ''}"><span>Profit each quarter now</span><b>${e.profit >= 0 ? '+' : ''}${money(e.profit)}</b></div><div class="math">${d.s === 'BOND' ? 'Fixed interest. Never changes.' : `${money(e.rev)} sales minus ${money(e.cost)} costs · ${y}% back a year`}</div>${warn ? `<div class="warn">${warn}</div>` : ''}${btn}</div>` }
   function oppCard(o, canSell, age) { const e = econ(S, o), v = value(S, o), ch = (v / o.paid - 1) * 100, pr = S.pops && S.pops[o.id];
     const pop = pr != null && age < 2.2 ? `<span class="earn ${pr >= 0 ? 'up' : 'down'}" style="animation-delay:-${age.toFixed(2)}s">${pr >= 0 ? '+' : ''}${money(pr)}</span>` : '';
     return `<div class="deal mine" style="--c:${BY[o.s].c}"><span class="k" style="color:${BY[o.s].c}">${BY[o.s].d} · ${heat(S, o.s)[0]} · ${crowdLabel(S, o.s)}</span><h3>${esc(o.n)}</h3><div class="row pl ${e.profit < 0 ? 'neg' : ''}"><span>Profit each quarter</span><b>${e.profit >= 0 ? '+' : ''}${money(e.profit)}</b></div><div class="math">${o.s === 'BOND' ? 'Fixed interest' : `${money(e.rev)} sales minus ${money(e.cost)} costs`}</div><div class="row"><span>Worth now</span><b>${money(v)} <span class="${ch >= 0 ? 'up' : 'down'}" style="font-size:12px">${pc(ch)}</span></b></div><div class="math">Paid ${money(o.paid)} · made you ${money(o.earned)} so far</div>${canSell ? `<button data-a="sell" data-id="${o.id}">Sell to the bank for ${money(v * RULES.SELL)}</button>` : ''}${pop}</div>` }
 
   function tabMarket(m) { const off = priv().offer, list = S.deals.filter(d => !filter || d.s === filter).sort((a, b) => (b.flash && !b.owner) - (a.flash && !a.owner)), open = S.deals.filter(d => !d.owner).length;
     return `<div>${off ? `<div class="offer"><b>Incoming offer.</b> ${esc(off.text)}<div class="btns"><button class="go" data-a="offer" data-ok="1">Accept</button><button data-a="offer" data-ok="0">Decline</button></div></div>` : ''}</div>
-      <h2>Deal market</h2><p class="note">${S.phase === 'market' ? `${open} of ${S.deals.length} still for sale. First come, first served.` : S.phase === 'tips' ? `${S.deals.length} businesses listed. The market opens after tips and trades. Plan your buys now.` : 'The market is closed until next year.'}</p>
+      <h2>Deal market</h2><p class="note">${S.phase === 'market' ? `${open} of ${S.deals.length} still for sale. The first buyer holds a business, but anyone can outbid them by ${money(RULES.BID)} until the clock runs out. Bids can't be taken back.` : S.phase === 'tips' ? `${S.deals.length} businesses listed. The market opens after tips and trades. Plan your buys now.` : 'The market is closed until next year.'}</p>
       <div class="filters"><button class="${!filter ? 'on' : ''}" data-a="filter" data-s="">All</button>${IND.filter(x => S.deals.some(d => d.s === x.s)).map(x => `<button class="${filter === x.s ? 'on' : ''}" data-a="filter" data-s="${x.s}">${x.d} (${S.deals.filter(d => d.s === x.s && !d.owner).length})</button>`).join('')}</div>
       ${list.length ? `<div class="deals">${list.map(d => dealCard(d, m)).join('')}</div>` : '<div class="empty">Nothing for sale here this year. Slow districts list fewer businesses.</div>'}` }
   function tabMine(m) { const can = S.phase === 'tips' || S.phase === 'market', age = S.popK ? (Date.now() - (popSeen[S.popK] || 0)) / 1000 : 9;
@@ -84,7 +87,7 @@ export async function runPlayer(app, code, name) {
     S = st; deadline = Date.now() + st.left * 1000; lost = false;
     if (S.popK && !popSeen[S.popK]) popSeen = { [S.popK]: Date.now() };
     const m = me();
-    if (m) { for (const k in pending) { const d = S.deals.find(x => x.id === k); if (!d || d.owner) delete pending[k] } }
+    if (m) { for (const k in pending) { const d = S.deals.find(x => x.id === k); if (!d || pending[k] !== (d.owner || '') + '|' + d.price) delete pending[k] } }
     if (S.phase !== lastPhase || S.year !== lastYear) { if (S.phase === 'tips') { tab = 'tips'; filter = null } if (S.phase === 'market') tab = 'market'; if (S.phase === 'year') tab = 'mine'; lastPhase = S.phase; lastYear = S.year; window.scrollTo(0, 0) }
     const n = priv().note; if (n && n.k !== lastNote) { if (lastNote !== null || Date.now() - start > 2500) toast(n.t); lastNote = n.k }
     render() }
@@ -94,7 +97,7 @@ export async function runPlayer(app, code, name) {
     if (a === 'leave') { go({}); return } if (!m) return;
     if (a === 'tab') { tab = b.dataset.t; window.scrollTo(0, 0); render(); return }
     if (a === 'filter' || a === 'dist') { filter = b.dataset.s || null; if (a === 'dist') tab = 'market'; render(); return }
-    if (a === 'buy') { pending[b.dataset.id] = true; send({ t: 'buy', deal: b.dataset.id }); render(); setTimeout(() => { if (pending[b.dataset.id]) { delete pending[b.dataset.id]; render() } }, 4000); return }
+    if (a === 'bid') { const k = b.dataset.id, d = S.deals.find(x => x.id === k); if (!d) return; const tag = (d.owner || '') + '|' + d.price; pending[k] = tag; send({ t: 'bid', deal: k, at: +b.dataset.at, all: !!b.dataset.all }); render(); setTimeout(() => { if (pending[k] === tag) { delete pending[k]; render() } }, 4000); return }
     if (a === 'sell') { b.disabled = true; send({ t: 'sell', opp: b.dataset.id }); return }
     if (a === 'ready') { send({ t: 'ready', on: !m.ready }); m.ready = !m.ready; render(); return }
     if (a === 'tip') { b.disabled = true; send({ t: 'tip', from: b.dataset.id }); return }

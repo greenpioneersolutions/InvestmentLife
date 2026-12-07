@@ -38,6 +38,10 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 
    The timer skips ahead when every player taps "I'm done". The host can also Pause or push the game forward.
 
+- **Pause:** from the big screen (the Pause button, or press P) or from Host controls. Pausing freezes the timer, buying and bidding, and the game never skips ahead while paused.
+- **Bidding:** the first buyer holds a business, but anyone can outbid them by $1,000 (or with all their remaining cash) until the market closes. The outbid player gets their money back. Bids can't be taken back. A bid in the last 15 seconds holds the clock at 15 so others can answer.
+- **Play again:** at Game over, use "Play again with the same players" or "New game code" on the big screen or in Host controls. Phones follow automatically.
+
 ## Host controls (Game Master)
 
 Press **Host controls** at the top right of the big screen. The controls open in their own window, already signed in. Keep that window off the shared screen.
