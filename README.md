@@ -1,0 +1,88 @@
+# Investment Life · Neo Harbor
+
+A party game for 2 to 14 players. A laptop runs the game on the big screen and everyone plays on their phone. Computer players fill empty seats. It takes about 30 minutes.
+
+No build step. It's plain HTML, CSS and JavaScript modules plus two vendored libraries:
+- `vendor/supabase.js` (Supabase JS v2, used for realtime)
+- `vendor/qrcode.mjs` (QR codes)
+
+## How it works
+
+- **Host** (`?host=CODE`): the laptop on the TV. It runs the whole game engine and broadcasts the full game state about 3 times a second.
+- **Players** (`?play=CODE`): the phones. They send actions like buy, sell, swap and ready, and render whatever state the host sends.
+- **Transport:** Supabase Realtime broadcast on the channel `neoharbor-CODE`. No database tables are used.
+- **Host reload:** the host saves the game to localStorage. If its tab reloads, the game comes back paused at the same point. Press Resume.
+- **Phone reload:** each phone keeps its player id in localStorage. A reloaded phone rejoins as the same player.
+
+## Setup
+
+1. Create a free Supabase project.
+2. Copy the Project URL and the publishable (anon) key from Project Settings > API into `config.js`. Never use the service role key.
+3. Realtime broadcast works on public channels by default. If you turned on "private channels only" under Realtime settings, turn it off for this project.
+4. Deploy as a static site. For Render:
+   - New > Static Site and pick this repo.
+   - Build command: none.
+   - Publish directory: `.`
+
+## Running a game
+
+1. On the TV laptop, open the site and click **Host a new game**.
+2. Share that screen in Zoom.
+3. Players scan the QR code or go to the site and type the 4-letter code.
+4. In the lobby, pick the pace (20, 30 or 40 minutes) and the number of computer players, then press Start.
+5. Each year runs automatically:
+   - tips and trades (timed);
+   - deal market (timed);
+   - four quarters;
+   - results.
+
+   The timer skips ahead when every player taps "I'm done". The host can also Pause or push the game forward.
+
+## Game Master remote (for the host's phone)
+
+The lobby on the big screen shows a 4-digit PIN behind a Show button. During the game, the Remote PIN button flashes it for a few seconds.
+
+On your phone, open the site, go to Game Master and enter the game code and PIN. Each move shows on the big screen as breaking news. From the remote you can:
+
+- **Game flow:** pause, resume, skip to the next phase or add 15 seconds.
+- **Central Bank:** set the stance from very tight to very easy. Easy money lifts prices and growth, most of all in real estate, tech and crypto, and lowers running costs. Tight money does the reverse.
+- **City Hall** (pick a district):
+  - open new permits for more listings now, or next year if the market is closed;
+  - freeze building to pull its listings, which slowly helps current owners;
+  - give a subsidy (+15%) or add a tax (-12%);
+  - announce a 2x payday next quarter;
+  - start a rumor, which can be true or false.
+- **Breaking news:** fire any event now, or fire an extra Black Swan.
+- **Flash sale:** drop one business at 40% off while the market is open.
+- **Scenarios:** Boom Times, Recession, Gold Rush, Crypto Winter or Tourist Season.
+- **Twists:** audit the leader (they pay up to 10% of their net worth from cash), or give a $6,000 windfall to last place.
+- **Difficulty dials:** crowding, market swings, running costs and yearly savings.
+- **God view:** this year's coming events, everyone's secret tips and full standings.
+
+## Local testing without Supabase
+
+Leave `config.js` empty, or add `&local` to the URL. Tabs in one browser then talk to each other over BroadcastChannel.
+
+Serve the folder with `python3 -m http.server`, then open:
+- `/?gm=TEST&local&pin=1234` (use the PIN from the host lobby)
+- `/?host=TEST&local`
+- `/?play=TEST&local&pid=a&name=Ann`
+- `/?play=TEST&local&pid=b&name=Ben` and so on.
+
+`pid` and `name` in the URL exist only for testing several players in one browser.
+
+## Files
+
+- `engine.js`: the economy, the bots and the game rules. Shared by host and phones.
+- `host.js`: big screen view.
+- `player.js`: phone view.
+- `gm.js`: Game Master remote.
+- `mapview.js`: the Neo Harbor map.
+- `net.js`: realtime transport.
+- `app.js`: landing page and routing.
+- `style.css`: all styles.
+
+## Notes
+
+- Every phone receives the full state, including other players' tips. A curious engineer with dev tools could peek. That's fine for a team game.
+- Supabase free tier limits are far above what 14 players need.
