@@ -1,4 +1,4 @@
-import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
+import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
 import { connect, mode } from './net.js';
 import { toast, localNote, go } from './app.js';
 import { morph } from './dom.js';
@@ -17,12 +17,21 @@ export async function runGM(app, code, pin) {
   const phoneQR = (() => { const q = qrcode(0, 'M'); q.addData(phoneURL); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) })();
   const PACE_N = { quick: 'Quick · 20 min', normal: 'Normal · 30 min', relaxed: 'Relaxed · 40 min' };
   const opt = (k, v, label) => `<button class="${String(S[k]) === String(v) ? 'on' : ''}" data-g="opt" data-k="${k}" data-v="${v}">${label}</button>`;
+  // Game length. During the game it can't go below the current year. At Game over, bonus years bring everyone back.
+  function yearsHTML() { const lo = S.phase === 'lobby' ? RULES.MIN_YEARS : Math.max(RULES.MIN_YEARS, S.year), hi = RULES.MAX_YEARS, y = S.years;
+    return `<div class="seg ystep"><button data-g="opt" data-k="years" data-v="${y - 1}" ${y <= lo ? 'disabled' : ''} aria-label="One year less">−</button><b>${y} year${y === 1 ? '' : 's'}</b><button data-g="opt" data-k="years" data-v="${y + 1}" ${y >= hi ? 'disabled' : ''} aria-label="One year more">+</button></div>` }
+  function flowExtras() { const lastYr = S.year >= S.years;
+    return `<p class="note" style="margin:14px 0 0;font-weight:600">Game length · year ${S.year} of ${S.years}</p>${yearsHTML()}<p class="note" style="margin:4px 0 0">${lastYr ? (S.phase === 'review' ? 'The game ends after these results. Press + to keep going.' : 'This is the final year. Press + to keep going.') : `${S.years - S.year} more year${S.years - S.year === 1 ? '' : 's'} after this one. Up to ${RULES.MAX_YEARS} in all.`}</p>
+      <p class="note" style="margin:12px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k].split(' · ')[0])).join('')}</div><p class="note" style="margin:4px 0 0">A new pace starts with the next timer.</p>` }
+  function overHTML() { const more = n => `<button data-g="more" data-v="${n}" ${S.years + n > RULES.MAX_YEARS ? 'disabled' : ''}>+${n} year${n > 1 ? 's' : ''}</button>`;
+    return `<p class="note">Game over. Start another round and everyone on their phones comes along on their own.</p><div class="seg"><button class="sun" data-g="again">Play again with the same players</button><button data-g="newcode">New game code</button></div><p class="note" style="margin-top:6px">Same players keeps this code. New game code moves the big screen, these controls and every phone to a fresh code.</p>
+      <p class="note" style="margin:14px 0 0;font-weight:600">Or keep this game going</p><p class="note" style="margin:2px 0 0">Everyone keeps their money and businesses and plays on from year ${S.year + 1}.</p><div class="seg">${more(1)}${more(2)}${more(3)}</div>` }
   function setupHTML() { const hs = S.players.filter(p => !p.bot), fill = Math.min(5, Math.max(0, 6 - hs.length)), nb = S.bots === 'fill' ? fill : +S.bots;
     return `<p class="note">${hs.length ? `${hs.length} player${hs.length === 1 ? '' : 's'} in the lobby: ${hs.map(p => `<b style="color:${p.color}">${esc(p.name)}</b>`).join(', ')}` : 'Waiting for the first player to join.'}</p>
       <p class="note" style="margin:10px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k])).join('')}</div>
       <p class="note" style="margin:10px 0 0;font-weight:600">Computer players</p><div class="seg">${[0, 1, 2, 3, 4, 5].map(n => opt('bots', n, n ? n : 'None')).join('')}${opt('bots', 'fill', 'Fill to 6')}</div>
       <p class="note" style="margin:4px 0 0">${nb ? `${nb} computer player${nb > 1 ? 's' : ''} will join when you start.` : 'No computer players.'}</p>
-      <p class="note" style="margin:10px 0 0;font-weight:600">Years</p><div class="seg">${[3, 4, 5].map(n => opt('years', n, n)).join('')}</div>
+      <p class="note" style="margin:10px 0 0;font-weight:600">Years</p>${yearsHTML()}<p class="note" style="margin:4px 0 0">You can add or remove years during the game too.</p>
       <div class="seg" style="margin-top:12px"><button class="sun" data-g="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
 
   // ---- Who's playing and how. Activity comes from the host as "seconds since", so phone and laptop clocks never need to agree. ----
@@ -61,11 +70,11 @@ export async function runGM(app, code, pin) {
     const live = S.phase !== 'lobby' && S.phase !== 'over', mk = S.phase === 'market', r = ranked(S), lead = r[0], last = r.at(-1);
     const gp = $('gpause'); gp.hidden = !live; gp.textContent = S.paused ? '▶ Resume' : '⏸ Pause'; gp.className = S.paused ? 'sun' : '';
     $('gsub').textContent = `${S.paused ? 'PAUSED · ' : ''}${{ lobby: 'Lobby', tips: `Year ${S.year} · Tips and trades`, market: `Year ${S.year} · Market open`, year: `Year ${S.year} · Q${Math.max(1, S.q)}`, review: `Year ${S.year} · Results`, over: 'Game over' }[S.phase]} · City ${cityMood(S)}`;
-    const nextLabel = { tips: 'Open the market', market: 'Close the market', year: 'Skip to results', review: 'Start next year' }[S.phase];
+    const nextLabel = { tips: 'Open the market', market: 'Close the market', year: 'Skip to results', review: S.year >= S.years ? 'Show final results' : 'Start next year' }[S.phase];
     const dis = live ? '' : 'disabled';
     const x = BY[sel];
     morph(body, `${S.phase !== 'lobby' ? playersHTML() : ''}
-    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? '<p class="note">Game over. Start another round and everyone on their phones comes along on their own.</p><div class="seg"><button class="sun" data-g="again">Play again with the same players</button><button data-g="newcode">New game code</button></div><p class="note" style="margin-top:6px">Same players keeps this code. New game code moves the big screen, these controls and every phone to a fresh code.</p>' : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>`}</section>
+    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? overHTML() : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>${flowExtras()}`}</section>
 
     <section class="gmsec" style="--c:#1fa35b"><h2>Central Bank</h2><p class="note">Easy money lifts prices and growth, real estate and tech most. Tight money raises running costs and cools the city.</p><div class="seg">${[-2, -1, 0, 1, 2].map(v => `<button class="${S.rate === v ? 'on' : ''}" data-g="rate" data-v="${v}">${STANCES[v].replace(' money', '')}</button>`).join('')}</div></section>
 
@@ -76,7 +85,7 @@ export async function runGM(app, code, pin) {
       <div class="seg">${x.cap < 99 ? `<button data-g="permits" ${dis}>Open new permits</button><button data-g="freeze" ${dis}>${S.frozen && S.frozen[sel] ? 'Lift the freeze' : 'Freeze building'}</button>` : ''}<button data-g="subsidy" ${dis}>Subsidy (boost)</button><button data-g="tax" ${dis}>New tax (hit)</button><button data-g="double" ${dis}>2× payday next quarter</button><button data-g="rumor" data-up="1" ${dis}>Rumor: boom coming</button><button data-g="rumor" data-up="0" ${dis}>Rumor: trouble coming</button></div></section>
 
     <section class="gmsec" style="--c:#ff7a45"><h2>Breaking news</h2><p class="note">Fires right now. The map moves and everyone sees it.</p><div class="gmrow"><select data-sel="ev">${EVENTS.map((e, i) => `<option value="${i}" ${ev === String(i) ? 'selected' : ''}>${esc(e.t)}</option>`).join('')}</select><button class="go" data-g="event" ${dis}>Fire</button></div>
-      <p class="note" style="margin-top:12px"><b>Black Swan.</b> The game already has one planned in year ${V ? V.swanYear : '?'}. Fire another if the room gets cocky.</p><div class="seg">${SWANS.map((s, i) => `<button class="danger" data-g="swan" data-i="${i}" ${dis}>${esc(s.t.replace('BLACK SWAN: ', ''))}</button>`).join('')}</div></section>
+      <p class="note" style="margin-top:12px"><b>Black Swan.</b> ${!V ? '' : V.swanYear && V.swanYear >= S.year ? `The game already has one planned in year ${V.swanYear}. ` : V.swanYear ? 'The planned one already hit. ' : 'No Black Swan is planned. '}Fire ${V && V.swanYear && V.swanYear >= S.year ? 'another' : 'one'} if the room gets cocky.</p><div class="seg">${SWANS.map((s, i) => `<button class="danger" data-g="swan" data-i="${i}" ${dis}>${esc(s.t.replace('BLACK SWAN: ', ''))}</button>`).join('')}</div></section>
 
     <section class="gmsec" style="--c:#c77700"><h2>Flash sale</h2><p class="note">Drops one business at 40% off with a big popup on the shared screen. First tap wins. Computer players react in a few seconds. If the market is closed, queue it and it drops 5 seconds after the market opens.</p><div class="gmrow"><select data-sel="flash"><option value="any">Any district</option>${biz.map(x => `<option value="${x.s}" ${flashS === x.s ? 'selected' : ''}>${x.d}</option>`).join('')}</select><button class="sun" data-g="flash" ${mk || (live && !(V && V.flashQ)) ? '' : 'disabled'}>${mk ? 'Drop it now' : V && V.flashQ ? '✓ Queued for the market' : live ? 'Queue for the next market' : 'During the game'}</button></div></section>
 

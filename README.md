@@ -41,6 +41,7 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 - **Pause:** from the big screen (the Pause button, or press P) or from Host controls. Pausing freezes the timer, buying and bidding, and the game never skips ahead while paused.
 - **Bidding:** the first buyer holds a business, but anyone can outbid them by $1,000 (or with all their remaining cash) until the market closes. The outbid player gets their money back. Bids can't be taken back. A bid in the last 15 seconds holds the clock at 15 so others can answer.
 - **Play again:** at Game over, use "Play again with the same players" or "New game code" on the big screen or in Host controls. Phones follow automatically.
+- **Longer or shorter games:** a game runs 2 to 10 years. During the game, Host controls → Game flow has a Game length stepper (it can't go below the current year) and the pace. At Game over, "Keep playing" adds bonus years and everyone carries on with their money and businesses.
 
 ## Host controls (Game Master)
 
@@ -50,7 +51,7 @@ To use your phone instead, open "Use these controls on your phone" at the bottom
 
 Each move shows on the big screen as breaking news. From the controls you can:
 
-- **Setup (lobby):** pace, computer players, years, and start the game.
+- **Setup (lobby):** pace, computer players, years, and start the game. Years and pace can also change during the game.
 - **Game flow:** pause, resume, skip to the next phase or add 15 seconds.
 - **Central Bank:** set the stance from very tight to very easy. Easy money lifts prices and growth, most of all in real estate, tech and crypto, and lowers running costs. Tight money does the reverse.
 - **City Hall** (pick a district):

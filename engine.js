@@ -1,5 +1,5 @@
 // Neo Harbor game engine. The host runs the Game. Phones import the helpers to show numbers.
-export const RULES = { START: 20000, RAISE: 5000, SLOTS: 5, SELL: 0.9, BID: 1000, HOLD: 15 };
+export const RULES = { START: 20000, RAISE: 5000, SLOTS: 5, SELL: 0.9, BID: 1000, HOLD: 15, MIN_YEARS: 2, MAX_YEARS: 10 };
 export const IND = [
   { s: 'TRVL', n: 'Travel', d: 'Skyport', c: '#22c3e6', v: 6, cap: 3, x: 20, y: 20, w: 230, h: 170 },
   { s: 'TECH', n: 'Tech', d: 'Circuit Row', c: '#5b8cff', v: 6, cap: 3, x: 265, y: 20, w: 240, h: 170 },
@@ -106,7 +106,20 @@ export class Game {
     Object.assign(G, { phase: 'lobby', deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, year: 0, left: 0, q: 0, paused: false, next: null, alert: null, flashQ: null, news: 'New game! Same players. The host can start when ready.', swan: false, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], rate: 0, frozen: {}, permits: {}, double: null, newsTag: 'NEWS' });
     G.players = keep.map(k => this.mk({ ...k, bot: false, tag: '' })); this.rescale(); this.changed() }
   kick(id) { const G = this.G; G.kicked = [...(G.kicked || []), id]; G.players = G.players.filter(p => p.id !== id || p.bot); this.changed() }
+  // Change how many years the game runs. In the lobby: any length. During the game: never shorter than the current year,
+  // and a Black Swan that was planned for a year that no longer exists moves to one that still does.
+  setYears(v) { const G = this.G, n = Math.round(+v), was = G.years, lo = G.phase === 'lobby' ? RULES.MIN_YEARS : Math.max(RULES.MIN_YEARS, G.year);
+    if (G.phase === 'over') return { ok: false, t: 'The game is over. Use Keep playing to add bonus years' };
+    if (!(n >= lo && n <= RULES.MAX_YEARS)) return { ok: false, t: n < lo && G.phase !== 'lobby' ? `It's already year ${G.year}` : `Pick ${lo} to ${RULES.MAX_YEARS} years` };
+    if (n === was) return { ok: false, t: `Already ${n} years` }; G.years = n;
+    if (G.phase === 'lobby') { this.changed(); return { ok: true, t: `${n} years` } }
+    if (G.swanYear > n) G.swanYear = G.year < n ? ri(G.year + 1, n) : null;
+    const left = n - G.year, more = n > was;
+    this.headline(more ? `The game now runs ${n} years. ${left === 1 ? 'One more year' : left + ' more years'} to go after this one!` : !left && G.phase === 'review' ? `That was the final year! Final results are coming up.` : left ? `The game now ends after year ${n}. ${left === 1 ? 'One more year' : left + ' more years'} after this one.` : `This is now the final year! The game ends after year ${n}.`, more ? 'BONUS YEARS' : 'GAME MASTER');
+    this.tellAll(more ? `Good news: the game now runs ${n} years.` : `Heads up: the game now ends after year ${n}.`); return { ok: true, t: `Game runs ${n} years` } }
   setOption(k, v) { if (this.G.phase !== 'lobby') return; this.G[k] = v; this.changed() }
+  // How long this market was when it opened. Changing the pace mid-market only affects the next timer.
+  mLen() { return this.G.mLen || PACES[this.G.pace].market }
   rescale() { this.G.scale = clamp(this.G.players.length / 6, .5, 2.6) }
 
   start() {
@@ -172,7 +185,7 @@ export class Game {
     let amt = d.price + RULES.BID; if (p.cash < amt) { if (!all || p.cash <= d.price) return false; amt = Math.floor(p.cash) }
     if (d.list == null) d.list = d.price;
     if (prev) { if (!prev.bot) this.stat(prev).lost++; const o = prev.opps.find(x => x.id === d.opp); if (o) { prev.opps = prev.opps.filter(x => x !== o); prev.cash += o.paid } prev.ready = false;
-      if (prev.bot) { const P = PACES[G.pace]; (prev.buyAt = prev.buyAt || []).push(P.market - G.left + ri(3, 7)) } else this.note(prev, `${p.name} outbid you on the ${d.n}! It's ${money(amt)} now. Bid again on the Market tab.`) }
+      if (prev.bot) { (prev.buyAt = prev.buyAt || []).push(this.mLen() - G.left + ri(3, 7)) } else this.note(prev, `${p.name} outbid you on the ${d.n}! It's ${money(amt)} now. Bid again on the Market tab.`) }
     d.owner = null; d.price = amt; d.bids = (d.bids || 0) + 1;
     this.buyDeal(p, d, `outbid ${prev ? prev.name : 'someone'} for the ${d.n}: ${money(amt)}.`);
     if (G.left < RULES.HOLD) { G.left = RULES.HOLD; this.headline(`Bidding war on the ${d.n}! The clock holds at ${RULES.HOLD} seconds so everyone can answer.`, 'BIDDING WAR') }
@@ -211,7 +224,7 @@ export class Game {
   checkReady() { const G = this.G; if (G.paused) return; const hs = this.humans.filter(p => this.online(p)); if (hs.length && hs.every(p => p.ready)) { if (G.phase === 'tips') this.openMarket(); else if (G.phase === 'market') this.closeMarket() } }
 
   // ---- phases ----
-  openMarket() { const G = this.G, P = PACES[G.pace]; if (G.phase !== 'tips') return; G.phase = 'market'; G.left = P.market; G.players.forEach(p => p.ready = false);
+  openMarket() { const G = this.G, P = PACES[G.pace]; if (G.phase !== 'tips') return; G.phase = 'market'; G.left = G.mLen = P.market; G.players.forEach(p => p.ready = false);
     G.players.filter(p => p.bot).forEach(p => { const speed = { hot: .25, wild: .35, tipster: .5, value: .7, safe: .75 }[p.pers]; p.buyAt = [0, 1, 2].map(k => Math.round(clamp(P.market * speed * rnd(.4, 1.3) + k * rnd(3, 7), 8, P.market - 2))) });
     G.news = 'The deal market is open. Buy on your phone. Anyone can outbid you until the clock runs out.'; this.log(null, 'The deal market is open.'); this.changed() }
   closeMarket() { const G = this.G; if (G.phase !== 'market') return; for (let r = 0; r < 2; r++) G.players.filter(p => p.bot).forEach(p => { if (r === 0 || Math.random() < .6) this.botBuy(p) });
@@ -227,8 +240,8 @@ export class Game {
     IND.forEach(x => { if (x.s !== 'BOND') G.H[x.s] += .22 * (100 - G.H[x.s]) });
     const rep = G.report; G.news = `Year ${G.year} closes. Hottest district: ${BY[rep[0][0]].d}. Coldest: ${BY[rep.at(-1)[0]].d}.`; this.log(null, `Year ${G.year} is over.`);
     if (G.year >= G.years) this.endGame(); else this.changed() }
-  nextYear() { const G = this.G; if (G.phase !== 'review') return; G.year++; this.startYear() }
-  endGame() { const G = this.G; G.phase = 'over'; G.players.forEach(p => p.opps.forEach(o => { if (o.boughtH < 88 && G.H[o.s] >= 100) p.dips++ }));
+  nextYear() { const G = this.G; if (G.phase !== 'review') return; if (G.year >= G.years) return this.endGame(); G.year++; this.startYear() }
+  endGame() { const G = this.G; G.phase = 'over'; G.players.forEach(p => { p.dips = p.opps.filter(o => o.boughtH < 88 && G.H[o.s] >= 100).length });
     const by = f => [...G.players].sort((a, b) => f(b) - f(a))[0], aw = [];
     const op = by(p => p.income); aw.push(['Best Operator', `${op.name} made ${money(op.income)} in profit`]);
     const dv = by(p => new Set(p.opps.map(o => o.s)).size), dn = new Set(dv.opps.map(o => o.s)).size; if (dn >= 3) aw.push(['Well Diversified', `${dv.name} owns in ${dn} districts`]);
@@ -246,7 +259,7 @@ export class Game {
   tellAll(t) { this.humans.forEach(p => this.note(p, t)) }
   flashSale(want) { const G = this.G, s = want && want !== 'any' && BY[want] ? want : pick(IND.filter(i => i.cap < 99).map(i => i.s)); const d = this.addDeals(s, 1, .6, true)[0]; G.flashQ = null;
     this.headline(`FLASH SALE! ${d.n} in ${BY[s].d} for only ${money(d.price)}. First tap wins!`, 'FLASH SALE', { deal: { id: d.id, n: d.n, s, price: d.price, was: d.P0 } }); this.tellAll(`FLASH SALE: ${d.n} for ${money(d.price)}. Go!`);
-    G.players.filter(p => p.bot).forEach(p => { p.buyAt = [...(p.buyAt || []), PACES[G.pace].market - G.left + ri(4, 9)] }); return d }
+    G.players.filter(p => p.bot).forEach(p => { p.buyAt = [...(p.buyAt || []), this.mLen() - G.left + ri(4, 9)] }); return d }
   addDeals(s, n, f, label) { const G = this.G, cards = shuf(CARDS.filter(c => c[1] === s)), out = [];
     for (let i = 0; i < n; i++) { const c = cards[i % cards.length], price = Math.round(c[2] * (f ?? Math.pow(G.H[s] / 100, 1.2) * rnd(.92, 1.08)) / 100) * 100; const d = { id: nid(), n: c[0], s, P0: c[2], p0: c[3], price, owner: null, flash: !!label }; G.deals.push(d); out.push(d) } return out }
   gmAction(a) { const G = this.G, live = G.phase !== 'lobby' && G.phase !== 'over', open = G.phase === 'tips' || G.phase === 'market', x = a.s && BY[a.s];
@@ -276,8 +289,14 @@ export class Game {
       case 'again': if (G.phase !== 'over') return fail('The game is still going'); this.resetLobby(); return done('New game ready. Everyone is back in the lobby');
       case 'newcode': { if (G.phase !== 'over' && G.phase !== 'lobby') return fail('Finish this game first'); if (!G.next) { let c; do c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[ri(0, 22)]).join(''); while (c === G.code); G.next = c; this.changed() } return done('Moving everyone to game ' + G.next) }
       case 'start': if (G.phase !== 'lobby') return fail('Already started'); if (!this.humans.length) return fail('Wait for at least one player'); this.start(); return done('Game started');
-      case 'opt': { if (G.phase !== 'lobby') return fail('Change the setup in the lobby'); const ok = { pace: Object.keys(PACES), bots: ['0', '1', '2', '3', '4', '5', 'fill'], years: ['3', '4', '5'] };
-        if (!ok[a.k] || !ok[a.k].includes(String(a.v))) return fail('Unknown setting'); this.setOption(a.k, a.k === 'years' ? +a.v : String(a.v)); return done('Setup updated') }
+      case 'opt': { if (a.k === 'years') { const t = this.setYears(a.v); return t.ok ? done(t.t) : fail(t.t) }
+        if (G.phase === 'over') return fail('The game is over');
+        if (a.k === 'pace') { if (!PACES[a.v]) return fail('Unknown pace'); if (G.pace === a.v) return fail('Already that pace'); G.pace = a.v; const n = { quick: 'Quick', normal: 'Normal', relaxed: 'Relaxed' }[a.v];
+          if (live) { this.headline(`The pace is now ${n}. It starts with the next timer.`, 'GAME MASTER'); return done(`Pace: ${n}. The next timer uses it`) } this.changed(); return done('Pace: ' + n) }
+        if (G.phase !== 'lobby') return fail('Computer players are set in the lobby'); if (a.k !== 'bots' || !['0', '1', '2', '3', '4', '5', 'fill'].includes(String(a.v))) return fail('Unknown setting'); this.setOption('bots', String(a.v)); return done('Setup updated') }
+      case 'more': { const n = clamp(Math.round(+a.v || 1), 1, 5); if (G.phase !== 'over' || !G.final) return fail('Bonus years are added when the game is over. Use Game length during the game'); if (G.next) return fail('Already moving to a new game');
+        if (G.years + n > RULES.MAX_YEARS) return fail(`The game tops out at ${RULES.MAX_YEARS} years`); G.years += n; G.final = null; G.paused = false; G.phase = 'review'; G.left = PACES[G.pace].review;
+        this.headline(`The game isn't over! ${n === 1 ? 'One bonus year' : n + ' bonus years'} added. Year ${G.year + 1} of ${G.years} starts soon.`, 'BONUS YEARS'); this.tellAll(`Keep playing! ${n === 1 ? 'One more year' : n + ' more years'}.`); this.log(null, `${n} bonus year${n > 1 ? 's' : ''} added.`); return done(`Game runs ${G.years} years now`) }
     }
     return fail('Unknown action') }
   gmView() { const G = this.G, upcoming = G.phase === 'tips' || G.phase === 'market' ? (G._qs || []) : G.phase === 'year' ? (G._qs || []).slice(G.q) : [];
@@ -292,7 +311,7 @@ export class Game {
   }
   tick() { const G = this.G; if (G.paused || G.phase === 'lobby' || G.phase === 'over') return; const P = PACES[G.pace];
     G.left--;
-    if (G.phase === 'market') { const el = P.market - G.left; if (G.flashQ && el >= 5) this.flashSale(G.flashQ); G.players.filter(p => p.bot).forEach(p => { if (p.buyAt && p.buyAt.includes(el)) this.botBuy(p, true) }) }
+    if (G.phase === 'market') { const el = this.mLen() - G.left; if (G.flashQ && el >= 5) this.flashSale(G.flashQ); G.players.filter(p => p.bot).forEach(p => { if (p.buyAt && p.buyAt.includes(el)) this.botBuy(p, true) }) }
     if (G.left <= 0) { if (G.phase === 'tips') return this.openMarket(); if (G.phase === 'market') return this.closeMarket(); if (G.phase === 'review') return this.nextYear();
       if (G.phase === 'year') { if (G.q < 4) { this.quarter(G.q); G.q++; G.left = P.quarter; return } return this.endYear() } }
   }
