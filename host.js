@@ -9,6 +9,9 @@ export async function runHost(app, code) {
   let gmDirty = false, dirty = true, lastSent = 0, lastSave = 0, popSeen = {}, overShown = false, net = null, status = 'connecting';
   const game = new Game(code, () => { dirty = true; render() });
   try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.code === code && s.G.phase !== 'over') { s.G.players.forEach(p => p.seen = Date.now()); game.G = s.G; if (s.G.phase !== 'lobby') s.G.paused = true; toast('Game restored. Press Resume when everyone is back.') } } catch (e) { }
+  // Moved here from a finished game with "New game code": keep the PIN and the setup, and the players follow on their own.
+  try { const c = JSON.parse(localStorage.getItem('nh-carry') || 'null'); if (c && c.to === code && Date.now() - c.at < 120000 && !game.G.players.length) { Object.assign(game.G, { gmPin: c.pin, pace: c.pace, bots: c.bots, years: c.years, news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') } } catch (e) { }
+  let moving = false;
   const G = () => game.G;
   const joinURL = (() => { const u = new URL(location.href); u.search = '?join=' + code + (mode() === 'local' && new URLSearchParams(location.search).has('local') ? '&local' : ''); return u.toString() })();
   // Host controls (the Game Master remote) open in their own window, so they stay off the shared screen.
@@ -43,7 +46,7 @@ export async function runHost(app, code) {
     if (g.phase === 'review') { const best = ranked(g).slice(0, 3);
       return `<h2>Year ${g.year} results</h2><ul class="report">${(g.report || []).map(([s, m]) => `<li><span style="color:${BY[s].c};font-weight:700">${BY[s].d}</span><span>${crowdLabel(g, s)} · <b class="${m >= 0 ? 'up' : 'down'}">${pc(m)}</b></span></li>`).join('')}</ul><p class="note">Districts drift back toward normal between years. What boomed may cool. What slumped may be a bargain.</p><p style="font-weight:600">Leading: ${best.map(p => esc(p.name)).join(', ')}</p><p class="note">Next year starts in ${clockText()}</p><div class="btns"><button class="sun big" data-h="next">Start year ${g.year + 1}</button></div>` }
     if (g.phase === 'over') { const w = g.players.find(p => p.id === g.final.ranking[0]);
-      return `<h2>${esc(w.name)} wins Neo Harbor!</h2><p class="huge up">${money(val(g, w))}</p><p>Everyone started with ${money(RULES.START)} and saved ${money(RULES.RAISE)} a year.</p><div class="awards">${g.final.awards.map(a => `<div><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join('')}</div><div class="btns"><button class="sun big" data-h="again">Play again with the same players</button><button data-h="newgame">New game code</button></div>` }
+      return `<h2>${esc(w.name)} wins Neo Harbor!</h2><p class="huge up">${money(val(g, w))}</p><p>Everyone started with ${money(RULES.START)} and saved ${money(RULES.RAISE)} a year.</p><div class="awards">${g.final.awards.map(a => `<div><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join('')}</div><div class="btns"><button class="sun big" data-h="again">Play again with the same players</button><button data-h="newgame">New game code</button></div><p class="note">Everyone stays on their phone either way. They land in the new lobby on their own.</p>` }
     return '' }
   function lbHTML() { const g = G(), rows = ranked(g), final = g.phase === 'over';
     return `<thead><tr><th>Player</th><th>Net worth</th><th>${final ? 'Total profit' : 'This year'}</th><th>Owns</th></tr></thead><tbody>${rows.map((p, i) => { const pr = final ? p.income : p.yearIncome; return `<tr style="${game.online(p) ? '' : 'opacity:.5'}"><td>${g.phase !== 'lobby' ? `<b>${i + 1}</b> ` : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.bot ? ' <span class="mut" style="font-size:12px">cpu</span>' : ''}</td><td><b>${money(val(g, p))}</b></td><td class="${pr >= 0 ? 'up' : 'down'}">${pr >= 0 ? '+' : ''}${money(pr)}</td><td><span class="chips">${p.opps.map(o => `<span class="chip" style="background:${BY[o.s].c}" title="${esc(o.n)}">${esc(BY[o.s].n.split(' ')[0])}</span>`).join('')}</span></td></tr>` }).join('')}</tbody>` }
@@ -62,7 +65,13 @@ export async function runHost(app, code) {
     $('news').querySelector('b').textContent = g.newsTag || 'NEWS'; $('newsText').textContent = g.news; $('news').classList.toggle('swan', !!g.swan);
     paintMeta(); const ph = $('phase'); if (!ph.contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') morph(ph, phaseHTML());
     morph($('lb'), lbHTML()); morph($('feed'), g.log.slice(0, 30).map(l => `<li><span class="dot" style="background:${l.c}"></span>${l.n ? `<b>${esc(l.n)}</b>&nbsp;` : ''}${esc(l.t)}</li>`).join('')); paintChart();
-    if (g.phase === 'over' && !overShown) { overShown = true; confetti() } if (g.phase !== 'over') overShown = false }
+    if (g.phase === 'over' && !overShown) { overShown = true; confetti() } if (g.phase !== 'over') overShown = false;
+    if (g.next && !moving) moveTo(g.next) }
+  // Tell every phone and the host controls where the new game is, give that a moment to reach them, then follow.
+  function moveTo(next) { moving = true; toast('Starting game ' + next + '. Everyone will move over.');
+    try { localStorage.setItem('nh-carry', JSON.stringify({ to: next, at: Date.now(), pin: G().gmPin, pace: G().pace, bots: G().bots, years: G().years })) } catch (e) { }
+    const nudge = setInterval(() => { dirty = true }, 300);
+    setTimeout(() => { clearInterval(nudge); localStorage.removeItem('nh-host'); go({ host: next }) }, 2000) }
 
   function send() { if (!net) return; const now = Date.now(); if (dirty || now - lastSent > 2500) { if (dirty && now - (game.G.gmSeen || 0) < 15000) gmDirty = true; net.send(game.snapshot()); dirty = false; lastSent = now }
     if (gmDirty) { net.send(game.gmView()); gmDirty = false }
@@ -82,7 +91,7 @@ export async function runHost(app, code) {
     if (h === 'controls') { save(); const w = window.open(gmURL, 'nh-gm-' + code, 'popup,width=520,height=900'); if (!w) toast('Allow pop-ups for this site to open the host controls.'); return }
     if (h === 'kick') { game.kick(b.dataset.id); return }
     if (h === 'again') { game.resetLobby(); return }
-    if (h === 'newgame') { localStorage.removeItem('nh-host'); go({ host: [...Array(4)].map(() => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join('') }); return }
+    if (h === 'newgame') { game.gmAction({ t: 'newcode' }); return }
     game.hostAction(h) });
   app.addEventListener('change', e => { const s = e.target.closest('[data-o]'); if (!s) return; const k = s.dataset.o; game.setOption(k, k === 'years' ? +s.value : s.value) });
   new ResizeObserver(() => paintChart()).observe($('chart'));

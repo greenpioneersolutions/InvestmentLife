@@ -1,6 +1,6 @@
 import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
 import { connect, mode } from './net.js';
-import { toast, localNote } from './app.js';
+import { toast, localNote, go } from './app.js';
 import { morph } from './dom.js';
 import qrcode from './vendor/qrcode.mjs';
 
@@ -32,7 +32,7 @@ export async function runGM(app, code, pin) {
     const dis = live ? '' : 'disabled';
     const x = BY[sel];
     morph(body, `
-    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? '<p class="note">Game over. Use the big screen to play again.</p>' : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>`}</section>
+    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? '<p class="note">Game over. Start another round and everyone on their phones comes along on their own.</p><div class="seg"><button class="sun" data-g="again">Play again with the same players</button><button data-g="newcode">New game code</button></div><p class="note" style="margin-top:6px">Same players keeps this code. New game code moves the big screen, these controls and every phone to a fresh code.</p>' : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>`}</section>
 
     <section class="gmsec" style="--c:#1fa35b"><h2>Central Bank</h2><p class="note">Easy money lifts prices and growth, real estate and tech most. Tight money raises running costs and cools the city.</p><div class="seg">${[-2, -1, 0, 1, 2].map(v => `<button class="${S.rate === v ? 'on' : ''}" data-g="rate" data-v="${v}">${STANCES[v].replace(' money', '')}</button>`).join('')}</div></section>
 
@@ -68,7 +68,7 @@ export async function runGM(app, code, pin) {
   setInterval(() => { const t = $('gtime'); if (t) t.textContent = clock() }, 250);
   if (!pin) { bad = true; askPin(''); return }
   net = await connect(code, m => { if (!m || bad) return;
-    if (m.t === 'state' && m.code === code) { S = m; deadline = Date.now() + m.left * 1000; render() }
+    if (m.t === 'state' && m.code === code) { if (m.next) { if (!bad) { bad = true; sessionStorage.setItem('nh-gm-pin', pin); toast('Moving to game ' + m.next + '…'); setTimeout(() => go({ gm: m.next }), 600) } return } S = m; deadline = Date.now() + m.left * 1000; render() }
     else if (m.t === 'gm' && m.code === code) { V = m; render() }
     else if (m.t === 'gmAck' && m.to === id) { if (m.bad) { bad = true; askPin(pin ? 'That PIN is not right for this game.' : ''); return } toast((m.ok ? '✓ ' : '✕ ') + m.t2) } });
   function askPin(msg) {

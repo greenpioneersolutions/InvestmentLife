@@ -7,7 +7,7 @@ import { toast, confetti, localNote, pid, go } from './app.js';
 export async function runPlayer(app, code, name) {
   if (!name) { go({ join: code }); return }
   const id = pid();
-  let S = null, tab = 'market', filter = null, lastPhase = null, lastYear = 0, lastNote = null, deadline = 0, pending = {}, swap = { to: '', give: '', get: '' }, popSeen = {}, overDone = false, lost = false, net;
+  let S = null, tab = 'market', filter = null, lastPhase = null, lastYear = 0, lastNote = null, deadline = 0, pending = {}, swap = { to: '', give: '', get: '' }, popSeen = {}, overDone = false, lost = false, moved = false, net;
   const $ = s => document.getElementById(s);
   app.innerHTML = `${localNote()}<div class="ph"><header class="phead"><div class="who"><i id="pcolor" style="background:#888"></i><span id="pname">${esc(name)}</span></div><div class="ph-time" id="ptime"></div><div class="ph-phase" id="pphase">Connecting to game ${esc(code)}…</div></header>
     <div class="pnews" id="pnews" hidden></div><div id="pmoney"></div><div class="pbody" id="pbody"><div class="wait"><p class="note">Looking for game</p><p class="huge">${esc(code)}</p><p class="note" id="waitmsg">Make sure the big screen is showing this code.</p></div></div></div>
@@ -71,7 +71,7 @@ export async function runPlayer(app, code, name) {
       morph($('pbody'), `<div class="wait"><p class="note">You're in!</p><p class="huge" style="color:${m.color}">${esc(m.name)}</p><p>Watch the big screen. The game starts when the host is ready.</p></div><p class="note" style="font-weight:600">${hs.length} player${hs.length === 1 ? '' : 's'} in the lobby</p><div class="dlist">${hs.map(p => `<div style="--c:${p.color}"><b>${esc(p.name)}${p.id === id ? ' (you)' : ''}</b><span></span></div>`).join('')}</div>
         <details style="margin-top:14px"><summary style="font-weight:600;cursor:pointer">How to play</summary><ol style="padding-left:20px">${howTo().map(t => `<li>${t}</li>`).join('')}</ol></details>`); return }
     if (S.phase === 'over') { const rk = S.final.ranking.indexOf(id) + 1;
-      morph($('pbody'), `<div class="wait"><p class="note">You finished</p><p class="huge">${ord(rk)}</p><p>${money(val(S, m))} net worth · ${money(m.income)} in profit</p></div><div class="awards">${S.final.awards.map(a => `<div><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join('')}</div><p class="note" style="text-align:center">Watch the big screen. The host can start another game.</p>`);
+      morph($('pbody'), `<div class="wait"><p class="note">You finished</p><p class="huge">${ord(rk)}</p><p>${money(val(S, m))} net worth · ${money(m.income)} in profit</p></div><div class="awards">${S.final.awards.map(a => `<div><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join('')}</div><p class="note" style="text-align:center">Stay on this screen. If the host starts another game, you'll join it automatically.</p><div class="btns" style="justify-content:center"><button data-a="leave">Join a different game</button></div>`);
       if (!overDone) { overDone = true; if (rk === 1) confetti() } return }
     overDone = false;
     morph($('tabs'), [['market', '🏪', 'Market', S.phase === 'market' ? S.deals.filter(d => !d.owner).length : 0], ['mine', '💼', 'Mine', 0], ['tips', '🤫', 'Tips', 0], ['trade', '🤝', 'Trade', (priv().swapsIn || []).length + (priv().offer ? 1 : 0)], ['city', '🌆', 'City', 0]].map(([k, ic, l, b]) => `<button class="${tab === k ? 'on' : ''}" data-a="tab" data-t="${k}"><b>${ic}</b>${l}${b ? `<span class="badge">${b}</span>` : ''}</button>`).join(''));
@@ -79,6 +79,8 @@ export async function runPlayer(app, code, name) {
     morph(body, tab === 'market' ? tabMarket(m) : tab === 'mine' ? tabMine(m) : tab === 'tips' ? tabTips() : tab === 'trade' ? tabTrade(m) : tabCity()) }
 
   function onState(st) { if (st.code !== code) return; if (S && st.seq < S.seq && st.seq > 3) return;
+    // The host moved everyone to a new game code. Follow it, keeping this player's name and id.
+    if (st.next) { if (!moved) { moved = true; toast('Joining the new game ' + st.next + '…'); const u = new URLSearchParams(location.search), p = { play: st.next }; for (const k of ['pid', 'name']) if (u.get(k)) p[k] = u.get(k); setTimeout(() => go(p), 600) } return }
     S = st; deadline = Date.now() + st.left * 1000; lost = false;
     if (S.popK && !popSeen[S.popK]) popSeen = { [S.popK]: Date.now() };
     const m = me();
@@ -88,7 +90,8 @@ export async function runPlayer(app, code, name) {
     render() }
   const start = Date.now();
 
-  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !S) return; const a = b.dataset.a, m = me(); if (!m) return;
+  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !S) return; const a = b.dataset.a, m = me();
+    if (a === 'leave') { go({}); return } if (!m) return;
     if (a === 'tab') { tab = b.dataset.t; window.scrollTo(0, 0); render(); return }
     if (a === 'filter' || a === 'dist') { filter = b.dataset.s || null; if (a === 'dist') tab = 'market'; render(); return }
     if (a === 'buy') { pending[b.dataset.id] = true; send({ t: 'buy', deal: b.dataset.id }); render(); setTimeout(() => { if (pending[b.dataset.id]) { delete pending[b.dataset.id]; render() } }, 4000); return }
