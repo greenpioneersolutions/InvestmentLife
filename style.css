@@ -188,3 +188,51 @@ button.big{min-height:56px;font-size:18px;padding:0 22px}
 .bidrow{margin-top:6px;font-size:14px;display:flex;align-items:center;gap:6px}
 .bidrow .dot{display:inline-block;width:10px;height:10px;border-radius:50%}
 button.buy.bid{background:var(--sun);border-color:var(--sun);color:#2b2200}
+/* Big popups on the shared screen */
+.bigpop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(8,12,20,.55);backdrop-filter:blur(2px);animation:bpfade .25s ease-out;padding:20px}
+.bigpop[hidden]{display:none}
+.bp-card{position:relative;width:min(760px,92vw);background:#fff;border-radius:28px;padding:30px 40px 34px;text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.45);border-top:14px solid var(--c);animation:bppop .5s cubic-bezier(.2,1.4,.4,1);overflow:hidden;color:#141a22}
+.bp-icon{font-size:clamp(72px,10vw,124px);line-height:1.1;animation:bpbounce 1.4s ease-in-out infinite}
+.bp-tag{display:inline-block;margin-top:6px;background:var(--c);color:#fff;font:800 clamp(16px,1.8vw,22px) Sora,sans-serif;letter-spacing:.12em;text-transform:uppercase;padding:6px 18px;border-radius:999px}
+.bp-text{font:800 clamp(24px,3.2vw,42px)/1.18 Sora,sans-serif;margin:16px 0 0}
+.bp-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:18px}
+.bp-chips .chip{font:800 clamp(14px,1.5vw,19px) Inter,sans-serif;padding:6px 14px;border-radius:999px;border:3px solid var(--c);background:#fff}
+.bp-chips .chip.up{color:#1a8a4c}.bp-chips .chip.down{color:#d63a2f}
+.bp-x{position:absolute;top:12px;right:14px;width:46px;height:46px;min-height:0;border-radius:50%;font-size:20px;padding:0;background:rgba(255,255,255,.9);color:#141a22;border:2px solid rgba(0,0,0,.15)}
+.bp-bar{position:absolute;left:0;bottom:0;height:8px;width:100%;background:var(--c);transform-origin:left;animation-name:bpbar;animation-timing-function:linear;animation-fill-mode:forwards}
+.bp-card.swan{background:radial-gradient(circle at 50% 0,#2b2350,#0d1117 70%);color:#fff;box-shadow:0 0 0 6px #7950f2,0 30px 100px rgba(121,80,242,.7)}
+.bp-card.small{width:min(560px,88vw);padding:22px 28px 26px}.bp-card.small .bp-icon{font-size:64px}.bp-card.small .bp-text{font-size:clamp(20px,2.4vw,30px)}
+.bp-card.flash{background:repeating-linear-gradient(-45deg,#ffc93c 0 28px,#ffd866 28px 56px);border-top-color:#141a22;--c:#141a22}
+.bp-card.flash .bp-icon{animation:bpshake .6s ease-in-out infinite}
+.bp-card.flash .bp-tag{background:#141a22;color:#ffc93c;font-size:clamp(22px,2.6vw,34px)}
+.bp-name{font:800 clamp(30px,4vw,54px)/1.1 Sora,sans-serif;margin:14px 0 0}
+.bp-dist{font:700 clamp(16px,1.6vw,20px) Inter,sans-serif;margin:6px 0 0}
+.bp-price{margin:10px 0 0}.bp-price s{font:700 clamp(22px,2.4vw,30px) Sora,sans-serif;color:#6b5600;margin-right:10px}.bp-price b{font:800 clamp(48px,6.5vw,86px) Sora,sans-serif}
+.bp-cta{font:800 clamp(18px,2vw,26px) Sora,sans-serif;margin:8px 0 0}
+@keyframes bppop{from{transform:scale(.6) translateY(40px);opacity:0}to{transform:none;opacity:1}}
+@keyframes bpfade{from{opacity:0}}
+@keyframes bpbounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+@keyframes bpshake{0%,100%{transform:rotate(0)}25%{transform:rotate(-12deg) scale(1.1)}75%{transform:rotate(12deg) scale(1.1)}}
+@keyframes bpbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){.bp-card,.bp-icon,.bigpop{animation:none!important}}
+/* Game Master: players, god view, analytics */
+.gchip{display:inline-block;font:700 11px Inter,sans-serif;padding:2px 8px;border-radius:999px;margin:2px 2px 0 0;background:#e9edf2;color:#3d4753;vertical-align:middle}
+.gchip.ok{background:#d3f9e0;color:#137a41}.gchip.wait{background:#fff3c4;color:#7a5b00}.gchip.bad{background:#ffe0dd;color:#b8322a}.gchip.mut{background:#eef0f3;color:#7a8591}
+.prow{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:8px 10px;border-left:5px solid var(--c);border-radius:10px;background:#f6f8fa;margin-top:6px}
+.prow.bot{opacity:.75}
+.prow .rk{font:800 16px Sora,sans-serif;color:#7a8591;grid-row:span 2}
+.prow .pv{text-align:right;display:grid}.prow .pv b{font:800 16px Sora,sans-serif}.prow .pv small{font-size:12px}
+.prow .pm{grid-column:2/-1;font-size:12px;color:#5f6b78}
+.gh{font:700 14px Sora,sans-serif;margin:16px 0 6px}
+.tl{display:grid;gap:6px}.tli{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;align-items:start;background:#f6f8fa;border-radius:10px;padding:8px 10px}
+.tli .q{font:800 14px Sora,sans-serif;background:#141a22;color:#fff;border-radius:8px;text-align:center;padding:4px 0}
+.tli.swan{background:#1d1832;color:#fff}.tli.swan .q{background:#7950f2}
+.fx{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.fx span{font:700 12px Inter,sans-serif;border:2px solid var(--c);border-radius:999px;padding:1px 8px;background:#fff}
+.fx span.up{color:#137a41}.fx span.down{color:#b8322a}
+.tipgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.tipc{border-left:5px solid var(--c);background:#f6f8fa;border-radius:10px;padding:8px 10px;font-size:13px}.tipc b{display:block;margin-bottom:4px}.tipc div{margin-top:3px}
+.help{border-left:5px solid var(--c);background:#fff6f5;border-radius:10px;padding:8px 10px;margin-top:6px;font-size:13px}.help b{display:block;font-size:15px}.help div{margin-top:4px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}
+.tile{background:#f6f8fa;border-radius:12px;padding:10px;text-align:center}.tile b{display:block;font:800 24px Sora,sans-serif}.tile span{font-size:12px;color:#5f6b78}
+.atab{width:100%;border-collapse:collapse;font-size:13px}.atab th,.atab td{padding:6px;text-align:center;border-bottom:1px solid #e9edf2}.atab th{font-size:11px;color:#5f6b78}.atab td:first-child,.atab th:first-child{text-align:left;white-space:nowrap}
+.nwbar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:8px;align-items:center;margin-top:6px;font-size:13px}.nwbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nwbar div{background:#eef0f3;border-radius:999px;height:12px;overflow:hidden}.nwbar i{display:block;height:100%;border-radius:999px}.nwbar b{text-align:right}

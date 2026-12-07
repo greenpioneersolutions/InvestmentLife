@@ -7,7 +7,7 @@ import { toast, confetti, localNote, pid, go } from './app.js';
 export async function runPlayer(app, code, name) {
   if (!name) { go({ join: code }); return }
   const id = pid();
-  let S = null, tab = 'market', filter = null, lastPhase = null, lastYear = 0, lastNote = null, deadline = 0, pending = {}, swap = { to: '', give: '', get: '' }, popSeen = {}, overDone = false, lost = false, moved = false, net;
+  let S = null, tab = 'market', filter = null, lastPhase = null, lastYear = 0, lastNote = null, deadline = 0, pending = {}, swap = { to: '', give: '', get: '' }, popSeen = {}, overDone = false, lost = false, moved = false, lastLook = null, net;
   const $ = s => document.getElementById(s);
   app.innerHTML = `${localNote()}<div class="ph"><header class="phead"><div class="who"><i id="pcolor" style="background:#888"></i><span id="pname">${esc(name)}</span></div><div class="ph-time" id="ptime"></div><div class="ph-phase" id="pphase">Connecting to game ${esc(code)}…</div></header>
     <div class="pnews" id="pnews" hidden></div><div id="pmoney"></div><div class="pbody" id="pbody"><div class="wait"><p class="note">Looking for game</p><p class="huge">${esc(code)}</p><p class="note" id="waitmsg">Make sure the big screen is showing this code.</p></div></div></div>
@@ -68,6 +68,8 @@ export async function runPlayer(app, code, name) {
     const qp = qProfit(S, m);
     morph($('pmoney'), S.phase === 'lobby' ? '' : `<div class="pmoney"><div>Net worth<b>${money(val(S, m))}</b></div><div>Cash<b>${money(m.cash)}</b></div><div>Per quarter<b class="${qp >= 0 ? 'up' : 'down'}">${qp >= 0 ? '+' : ''}${money(qp)}</b></div></div>`);
     const showTabs = S.phase !== 'lobby' && S.phase !== 'over'; $('tabs').hidden = !showTabs;
+    // Let the Game Master see who has actually looked at their tips and the market this year.
+    if (showTabs && !document.hidden) { const lk = tab + S.year + S.phase; if (lk !== lastLook) { lastLook = lk; send({ t: 'look', tab }) } }
     const rb = $('ready'), canReady = S.phase === 'tips' || S.phase === 'market'; rb.hidden = !canReady;
     if (canReady) morph(rb, `<button class="big ${m.ready ? 'on' : 'sun'}" data-a="ready">${m.ready ? '✓ Done. Waiting for the others (tap to undo)' : S.phase === 'tips' ? "I'm done. Open the market" : "I'm done buying"}</button>`);
     if (S.phase === 'lobby') { const hs = S.players.filter(p => !p.bot);
@@ -110,5 +112,5 @@ export async function runPlayer(app, code, name) {
   net = await connect(code, msg => { if (!msg) return; if (msg.t === 'state') onState(msg); else if (msg.t === 'full' && msg.to === id) { $('pbody').innerHTML = `<div class="wait"><p class="huge">Sorry</p><p>This game is full or the host removed you.</p><button onclick="location.href=location.pathname">Back</button></div>` } }, s => { if (s !== 'live') toast('Reconnecting…') });
   const hello = first => net.send({ t: 'hello', id, name, first });
   hello(true); setInterval(() => hello(false), 4000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) hello(true) });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { hello(true); lastLook = null; render() } });
 }

@@ -6,7 +6,7 @@ import { toast, confetti, localNote, go } from './app.js';
 import qrcode from './vendor/qrcode.mjs';
 
 export async function runHost(app, code) {
-  let gmDirty = false, dirty = true, lastSent = 0, lastSave = 0, popSeen = {}, overShown = false, net = null, status = 'connecting';
+  let gmDirty = false, lastGm = 0, dirty = true, lastSent = 0, lastSave = 0, popSeen = {}, overShown = false, net = null, status = 'connecting';
   const game = new Game(code, () => { dirty = true; render() });
   try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.code === code && s.G.phase !== 'over') { s.G.players.forEach(p => p.seen = Date.now()); game.G = s.G; if (s.G.phase !== 'lobby') s.G.paused = true; toast('Game restored. Press Resume when everyone is back.') } } catch (e) { }
   // Moved here from a finished game with "New game code": keep the PIN and the setup, and the players follow on their own.
@@ -23,7 +23,7 @@ export async function runHost(app, code) {
     <main class="tv"><section><div class="pausebig" id="pausebig" hidden>⏸ Paused</div><div class="mapwrap"><div class="mapscroll"><svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Map of Neo Harbor"></svg></div>
       <div class="mlegend"><span><i style="background:#3ddc84"></i>booming glow</span><span><i style="background:#ff5c5c"></i>slump glow</span><span>Circles: businesses a district can support. Filled means owned.</span><span><i style="background:#ffc93c;border-radius:4px"></i>yellow number: deals for sale</span></div></div>
       <div class="below"><div class="card" style="border-top-color:#ffc93c"><h2>Around the city</h2><ul class="feed" id="feed"></ul></div><div class="card" style="border-top-color:#1fa35b"><h2 id="chartTitle">Net worth by year</h2><div class="fig" id="chart"></div></div></div></section>
-    <aside class="side"><div class="card" id="phase"></div><div class="card" style="border-top-color:#7950f2"><h2>Leaderboard</h2><div style="overflow-x:auto"><table class="lb" id="lb"></table></div></div></aside></main>`;
+    <aside class="side"><div class="card" id="phase"></div><div class="card" style="border-top-color:#7950f2"><h2>Leaderboard</h2><div style="overflow-x:auto"><table class="lb" id="lb"></table></div></div></aside></main><div class="bigpop" id="bigpop" hidden></div>`;
   const $ = id => document.getElementById(id);
 
   function clockText() { const g = G(); if (!['tips', 'market', 'review'].includes(g.phase)) return ''; if (g.paused) return '⏸ Paused'; const l = Math.max(0, g.left); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
@@ -62,6 +62,24 @@ export async function runHost(app, code) {
     s += Array.from({ length: g.years + 1 }, (_, i) => `<text x="${X(i)}" y="${Hh - 6}" text-anchor="middle" font-size="11" fill="var(--mut)">${i ? 'Y' + i : 'Start'}</text>`).join('');
     g.players.forEach(p => { const pts = p.hist.map((v, j) => v == null ? null : `${X(j)},${Y(v)}`).filter(Boolean); if (!pts.length) return; const last = pts.at(-1).split(','); s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${p.color}" stroke-width="${p.bot ? 2 : 3}" opacity="${p.bot ? .6 : 1}"/><circle cx="${last[0]}" cy="${last[1]}" r="4" fill="${p.color}"/>` });
     el.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Net worth of every player by year">${s}</svg>` }
+  // ---- Big popups on the shared screen for Game Master moves and the Black Swan. They close on their own, or tap ✕ / anywhere / Esc. ----
+  const POP = { 'BREAKING': ['📰', 'Breaking news', '#ff7a45'], 'BLACK SWAN': ['🦢', 'Black Swan', '#7950f2'], 'CENTRAL BANK': ['🏦', 'Central Bank', '#1fa35b'], 'CITY HALL': ['🏛️', 'City Hall', '#c77700'], 'RUMOR': ['🤫', 'Rumor', '#7950f2'], 'FLASH SALE': ['⚡', 'Flash sale', '#141a22'], 'LUCKY BREAK': ['🍀', 'Lucky break', '#20c997'], 'BIDDING WAR': ['🔨', 'Bidding war', '#e64980'] };
+  const ICONS = [[/green/i, '🌱'], [/oil|energy/i, '🛢️'], [/\bAI\b|chip|robot/i, '🤖'], [/skyport|air taxi|summer/i, '✈️'], [/recession|fears/i, '📉'], [/cuts? rates|rates get cut|easy/i, '💸'], [/rates jump|raises rates|tight/i, '📈'], [/collapse|crash|bubble/i, '💥'], [/crypto/i, '🪙'], [/blockbuster|movie|streaming/i, '🎬'], [/drug|health/i, '💊'], [/drone|delivery/i, '🚁'], [/harvest|food/i, '🌾'], [/heights|housing|live in/i, '🏙️'], [/phone|tech/i, '📱'], [/strike/i, '✊'], [/gold/i, '🥇'], [/spending/i, '🛍️'], [/concert|tour/i, '🎤'], [/cyber/i, '🛡️'], [/theme park/i, '🎢'], [/audit|back taxes/i, '🧾'], [/new tax/i, '💸'], [/subsidy/i, '💰'], [/freeze/i, '❄️'], [/permit/i, '🏗️'], [/double payday/i, '💵'], [/price war/i, '⚔️']];
+  const popDur = a => ({ 'FLASH SALE': 12000, 'BLACK SWAN': 12000, 'BIDDING WAR': 5000 }[a.tag] || 9000);
+  let popK = null, popClosed = null, popTimer = null;
+  function popHTML(a, dur, age) { const [ti, label, col] = POP[a.tag] || ['📣', a.tag, '#3b6cf6'], icon = ['BREAKING', 'CITY HALL', 'CENTRAL BANK'].includes(a.tag) ? (ICONS.find(([r]) => r.test(a.text)) || [0, ti])[1] : ti;
+    const bar = `<div class="bp-bar" style="animation-duration:${dur}ms;animation-delay:-${Math.max(0, age)}ms"></div>`, x = '<button class="bp-x" data-pop="x" aria-label="Close">✕</button>';
+    if (a.tag === 'FLASH SALE' && a.deal) { const g = G(), d = g.deals.find(z => z.id === a.deal.id), own = d && d.owner && g.players.find(p => p.id === d.owner), D = BY[a.deal.s];
+      return `<div class="bp-card flash">${x}<div class="bp-icon">⚡</div><div class="bp-tag">Flash sale</div><h2 class="bp-name">${esc(a.deal.n)}</h2><p class="bp-dist"><i class="dot" style="background:${D.c}"></i>${D.d} · ${D.n}</p><p class="bp-price"><s>${money(a.deal.was)}</s> <b>${money(a.deal.price)}</b></p><p class="bp-cta">${own ? `🎉 Grabbed by <b style="color:${own.color};text-shadow:0 1px 0 #141a22">${esc(own.name)}</b>!` : '40% off. First tap on your phone wins!'}</p>${bar}</div>` }
+    const chips = a.e ? Object.entries(a.e).filter(([s, v]) => BY[s] && v).sort((p, q) => Math.abs(q[1]) - Math.abs(p[1])).map(([s, v]) => `<span class="chip ${v > 0 ? 'up' : 'down'}" style="--c:${BY[s].c}">${BY[s].d} ${v > 0 ? '▲' : '▼'} ${Math.abs(v)}%</span>`).join('') : '';
+    return `<div class="bp-card ${a.tag === 'BLACK SWAN' ? 'swan' : ''} ${a.tag === 'BIDDING WAR' ? 'small' : ''}" style="--c:${col}">${x}<div class="bp-icon">${icon}</div><div class="bp-tag">${esc(label)}</div><p class="bp-text">${esc(a.text)}</p>${chips ? `<div class="bp-chips">${chips}</div>` : ''}${bar}</div>` }
+  function paintPop() { const a = G().alert, el = $('bigpop'), dur = a ? popDur(a) : 0, age = a ? Date.now() - a.at : 0;
+    if (!a || a.k === popClosed || age > dur) { el.hidden = true; return }
+    const html = popHTML(a, dur, age); if (el.hidden || popK !== a.k) { el.innerHTML = html; popK = a.k; el.hidden = false; clearTimeout(popTimer); popTimer = setTimeout(paintPop, dur - age + 60) } else morph(el, html) }
+  const closePop = () => { popClosed = popK; $('bigpop').hidden = true };
+  $('bigpop').addEventListener('click', e => { if (e.target.id === 'bigpop' || e.target.closest('[data-pop]')) closePop() });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('bigpop').hidden) closePop() });
+
   function render() { const g = G(); if (g.popK && !popSeen[g.popK]) popSeen = { [g.popK]: Date.now() };
     $('map').innerHTML = mapSVG(g, { popAge: g.popK ? (Date.now() - popSeen[g.popK]) / 1000 : 9 });
     $('news').querySelector('b').textContent = g.newsTag || 'NEWS'; $('newsText').textContent = g.news; $('news').classList.toggle('swan', !!g.swan);
@@ -69,7 +87,7 @@ export async function runHost(app, code) {
     paintMeta(); const ph = $('phase'); if (!ph.contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') morph(ph, phaseHTML());
     morph($('lb'), lbHTML()); morph($('feed'), g.log.slice(0, 30).map(l => `<li><span class="dot" style="background:${l.c}"></span>${l.n ? `<b>${esc(l.n)}</b>&nbsp;` : ''}${esc(l.t)}</li>`).join('')); paintChart();
     if (g.phase === 'over' && !overShown) { overShown = true; confetti() } if (g.phase !== 'over') overShown = false;
-    if (g.next && !moving) moveTo(g.next) }
+    paintPop(); if (g.next && !moving) moveTo(g.next) }
   // Tell every phone and the host controls where the new game is, give that a moment to reach them, then follow.
   function moveTo(next) { moving = true; toast('Starting game ' + next + '. Everyone will move over.');
     try { localStorage.setItem('nh-carry', JSON.stringify({ to: next, at: Date.now(), pin: G().gmPin, pace: G().pace, bots: G().bots, years: G().years })) } catch (e) { }
@@ -77,7 +95,7 @@ export async function runHost(app, code) {
     setTimeout(() => { clearInterval(nudge); localStorage.removeItem('nh-host'); go({ host: next }) }, 2000) }
 
   function send() { if (!net) return; const now = Date.now(); if (dirty || now - lastSent > 2500) { if (dirty && now - (game.G.gmSeen || 0) < 15000) gmDirty = true; net.send(game.snapshot()); dirty = false; lastSent = now }
-    if (gmDirty) { net.send(game.gmView()); gmDirty = false }
+    if (gmDirty || (now - lastGm > 3000 && now - (game.G.gmSeen || 0) < 15000)) { net.send(game.gmView()); gmDirty = false; lastGm = now }
     if (now - lastSave > 1000 || lastSave < lastSent) save() }
   function save() { lastSave = Date.now(); try { localStorage.setItem('nh-host', JSON.stringify({ at: lastSave, G: game.G })) } catch (e) { } }
   addEventListener('pagehide', save);

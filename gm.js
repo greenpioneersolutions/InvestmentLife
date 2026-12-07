@@ -6,7 +6,7 @@ import qrcode from './vendor/qrcode.mjs';
 
 export async function runGM(app, code, pin) {
   const id = 'gm-' + Math.random().toString(36).slice(2, 8);
-  let S = null, V = null, sel = 'TECH', ev = '0', flashS = 'any', deadline = 0, net, bad = false;
+  let S = null, V = null, vAt = 0, sel = 'TECH', ev = '0', flashS = 'any', deadline = 0, net, bad = false;
   const $ = s => document.getElementById(s);
   app.innerHTML = `${localNote()}<div class="gm"><header class="gmhead"><div><h1>Game <span>Master</span> · ${esc(code)}</h1><div class="sub" id="gsub">Connecting…</div></div><div style="display:flex;gap:8px;align-items:center"><div class="ph-time" id="gtime" style="font:800 24px Sora"></div><button id="gpause" data-g="pause" hidden>⏸ Pause</button></div></header><div id="gbody"><p class="note" style="padding:20px">Looking for game ${esc(code)}. Keep the host screen open.</p></div></div>`;
   const act = a => net.send({ t: 'gmAct', id, pin, a });
@@ -25,6 +25,38 @@ export async function runGM(app, code, pin) {
       <p class="note" style="margin:10px 0 0;font-weight:600">Years</p><div class="seg">${[3, 4, 5].map(n => opt('years', n, n)).join('')}</div>
       <div class="seg" style="margin-top:12px"><button class="sun" data-g="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
 
+  // ---- Who's playing and how. Activity comes from the host as "seconds since", so phone and laptop clocks never need to agree. ----
+  const ago = s => s == null ? 'no taps yet' : s < 10 ? 'just now' : s < 60 ? s + 's ago' : Math.floor(s / 60) + 'm ago';
+  const stat = id => { const st = V && V.stats && V.stats[id]; if (!st) return null; return { ...st, idle: st.idle == null ? null : st.idle + Math.round((Date.now() - vAt) / 1000) } };
+  const later = () => ['year', 'review'].includes(S.phase) || (S.phase === 'tips' && S.year > 1);
+  function needs(p) { if (p.bot || S.phase === 'lobby' || S.phase === 'over') return []; const st = stat(p.id) || {}, out = [], nw = val(S, p), choosing = S.phase === 'tips' || S.phase === 'market';
+    if (!p.online) out.push(['Offline', 'Their phone is locked or the game page is closed. Ask them to reopen the link.']);
+    else if (choosing && !p.ready && st.idle != null && st.idle > 90) out.push(['Quiet', `No taps for ${ago(st.idle).replace(' ago', '')}. Check they know what to do next.`]);
+    if (p.online && S.phase === 'tips' && st.sawTips === false) out.push(["Hasn't read tips", 'Point them to the Tips tab. Their two secret tips are there.']);
+    if (p.online && S.phase === 'market' && st.sawMarket === false) out.push(["Hasn't opened the market", 'The Market tab is where they buy.']);
+    if (later() && !p.opps.length) out.push(['Owns nothing', 'Help them pick a first business they can afford.']);
+    else if (later() && nw > 0 && p.cash / nw > .7) out.push(['Mostly cash', `${Math.round(p.cash / nw * 100)}% of their money is cash, which earns nothing.`]);
+    return out }
+  function playersHTML() { const r = ranked(S), hs = S.players.filter(p => !p.bot), choosing = S.phase === 'tips' || S.phase === 'market';
+    const done = hs.filter(p => p.ready).length, off = hs.filter(p => !p.online).length, help = hs.filter(p => needs(p).length).length;
+    const sum = [`${hs.length} player${hs.length === 1 ? '' : 's'}`, choosing ? `<b>${done} of ${hs.length} done</b>` : '', off ? `<b class="down">${off} offline</b>` : '', help ? `<b class="down">${help} may need a hand</b> (see Analytics)` : ''].filter(Boolean).join(' · ');
+    const chip = (c, t) => `<span class="gchip ${c}">${t}</span>`;
+    return `<section class="gmsec" style="--c:#141a22"><h2>Players</h2><p class="note" style="margin-top:0">${sum}</p>${r.map((p, i) => { const st = p.bot ? null : stat(p.id), n = needs(p);
+      const chips = p.bot ? chip('mut', 'computer') : [!p.online ? chip('bad', '○ offline') : '', choosing ? (p.ready ? chip('ok', '✓ done') : chip('wait', 'deciding…')) : '', S.phase === 'tips' && st ? (st.sawTips ? chip('ok', 'read tips') : chip('bad', 'tips not opened')) : '', S.phase === 'market' && st && !st.sawMarket ? chip('bad', 'market not opened') : '', n.some(x => x[0] === 'Quiet') ? chip('bad', 'quiet') : ''].join('');
+      return `<div class="prow ${p.bot ? 'bot' : ''}" style="--c:${p.color}"><span class="rk">${i + 1}</span><div class="pn"><b>${esc(p.name)}</b> ${chips}</div><div class="pv"><b>${money(val(S, p))}</b><small class="${p.yearIncome >= 0 ? 'up' : 'down'}">${p.yearIncome >= 0 ? '+' : ''}${money(p.yearIncome)} this year</small></div><div class="pm">${money(p.cash)} cash · ${p.opps.length} business${p.opps.length === 1 ? '' : 'es'}${p.opps.length ? ` (${[...new Set(p.opps.map(o => BY[o.s].d))].join(', ')})` : ''}${st ? ` · last tap ${ago(st.idle)}` : ''}</div></div>` }).join('')}</section>` }
+  function godHTML() { return `<section class="gmsec" style="--c:#141a22"><h2>God view</h2><p class="note">Only you see this.</p>
+      <h3 class="gh">Coming up this year</h3>${V && V.upcoming.length ? `<div class="tl">${V.upcoming.map(u => { const swan = u.t.startsWith('BLACK SWAN'); return `<div class="tli ${swan ? 'swan' : ''}"><span class="q">Q${u.q}</span><div><b>${esc(u.t.replace('BLACK SWAN: ', swan ? '🦢 ' : ''))}</b><div class="fx">${Object.entries(u.e).map(([k, v]) => `<span class="${v > 0 ? 'up' : 'down'}" style="--c:${BY[k].c}">${BY[k].d} ${v > 0 ? '▲' : '▼'}${Math.abs(v)}%</span>`).join('') || '<span class="mut">No big moves</span>'}</div></div></div>` }).join('')}</div>` : '<p class="note">Nothing scheduled right now. Events show here during tips and the market.</p>'}
+      <h3 class="gh">Everyone's secret tips</h3><div class="tipgrid">${V ? V.tips.map(p => `<div class="tipc" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.known.map(t => `<div>${esc(t)}</div>`).join('') || '<div class="mut">No tips yet</div>'}</div>`).join('') : ''}</div></section>` }
+  function analyticsHTML() { const hs = S.players.filter(p => !p.bot), flagged = hs.map(p => [p, needs(p)]).filter(x => x[1].length), T = k => hs.reduce((n, p) => n + ((stat(p.id) || {})[k] || 0), 0);
+    const max = Math.max(1, ...S.players.map(p => val(S, p))), wars = S.deals.filter(d => d.bids).length, busy = biz.map(x => [x, count(S, x.s), cap(S, x.s)]).filter(x => x[1]).sort((a, b) => b[1] / b[2] - a[1] / a[2]).slice(0, 4);
+    const tile = (n, l) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`;
+    return `<section class="gmsec" style="--c:#3b6cf6"><h2>Analytics</h2>
+      <h3 class="gh">Who might need a hand</h3>${flagged.length ? flagged.map(([p, n]) => `<div class="help" style="--c:${p.color}"><b>${esc(p.name)}</b>${n.map(([t, why]) => `<div><span class="gchip bad">${t}</span> ${why}</div>`).join('')}</div>`).join('') : '<p class="note">Everyone looks engaged right now.</p>'}
+      <h3 class="gh">How the room is playing</h3><div class="tiles">${tile(T('buys'), 'businesses bought')}${tile(T('bids'), 'winning outbids')}${tile(T('sells'), 'sold to the bank')}${tile(T('tips'), 'tips bought')}${tile(T('trades'), 'trades made')}${tile(wars, 'bidding wars this year')}</div>
+      <h3 class="gh">Activity by player</h3><div style="overflow-x:auto"><table class="atab"><tr><th>Player</th><th>Taps<br><small>this yr / all</small></th><th>Bought</th><th>Outbid others</th><th>Got outbid</th><th>Sold</th><th>Tips</th><th>Trades</th><th>Last tap</th></tr>${hs.map(p => { const st = stat(p.id) || {}; return `<tr><td><i class="dot" style="background:${p.color}"></i>${esc(p.name)}</td><td>${st.ya || 0} / ${st.acts || 0}</td><td>${st.buys || 0}</td><td>${st.bids || 0}</td><td>${st.lost || 0}</td><td>${st.sells || 0}</td><td>${st.tips || 0}</td><td>${st.trades || 0}</td><td>${ago(st.idle)}</td></tr>` }).join('')}</table></div>
+      <h3 class="gh">Net worth</h3>${ranked(S).map(p => `<div class="nwbar"><span>${esc(p.name)}${p.bot ? ' <small>cpu</small>' : ''}</span><div><i style="width:${Math.max(2, val(S, p) / max * 100)}%;background:${p.color}"></i></div><b>${money(val(S, p))}</b></div>`).join('')}
+      ${busy.length ? `<h3 class="gh">Most crowded districts</h3>${busy.map(([x, n, c]) => `<div class="nwbar"><span>${x.d}</span><div><i style="width:${Math.min(100, n / c * 100)}%;background:${x.c}"></i></div><b>${n} / ${c}</b></div>`).join('')}` : ''}</section>` }
+
   function render() { if (!S) return; const body = $('gbody'); if (body.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     const live = S.phase !== 'lobby' && S.phase !== 'over', mk = S.phase === 'market', r = ranked(S), lead = r[0], last = r.at(-1);
     const gp = $('gpause'); gp.hidden = !live; gp.textContent = S.paused ? '▶ Resume' : '⏸ Pause'; gp.className = S.paused ? 'sun' : '';
@@ -32,7 +64,7 @@ export async function runGM(app, code, pin) {
     const nextLabel = { tips: 'Open the market', market: 'Close the market', year: 'Skip to results', review: 'Start next year' }[S.phase];
     const dis = live ? '' : 'disabled';
     const x = BY[sel];
-    morph(body, `
+    morph(body, `${S.phase !== 'lobby' ? playersHTML() : ''}
     <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? '<p class="note">Game over. Start another round and everyone on their phones comes along on their own.</p><div class="seg"><button class="sun" data-g="again">Play again with the same players</button><button data-g="newcode">New game code</button></div><p class="note" style="margin-top:6px">Same players keeps this code. New game code moves the big screen, these controls and every phone to a fresh code.</p>' : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>`}</section>
 
     <section class="gmsec" style="--c:#1fa35b"><h2>Central Bank</h2><p class="note">Easy money lifts prices and growth, real estate and tech most. Tight money raises running costs and cools the city.</p><div class="seg">${[-2, -1, 0, 1, 2].map(v => `<button class="${S.rate === v ? 'on' : ''}" data-g="rate" data-v="${v}">${STANCES[v].replace(' money', '')}</button>`).join('')}</div></section>
@@ -46,18 +78,16 @@ export async function runGM(app, code, pin) {
     <section class="gmsec" style="--c:#ff7a45"><h2>Breaking news</h2><p class="note">Fires right now. The map moves and everyone sees it.</p><div class="gmrow"><select data-sel="ev">${EVENTS.map((e, i) => `<option value="${i}" ${ev === String(i) ? 'selected' : ''}>${esc(e.t)}</option>`).join('')}</select><button class="go" data-g="event" ${dis}>Fire</button></div>
       <p class="note" style="margin-top:12px"><b>Black Swan.</b> The game already has one planned in year ${V ? V.swanYear : '?'}. Fire another if the room gets cocky.</p><div class="seg">${SWANS.map((s, i) => `<button class="danger" data-g="swan" data-i="${i}" ${dis}>${esc(s.t.replace('BLACK SWAN: ', ''))}</button>`).join('')}</div></section>
 
-    <section class="gmsec" style="--c:#c77700"><h2>Flash sale</h2><p class="note">Drops one business at 40% off while the market is open. First tap wins. Computer players react in a few seconds.</p><div class="gmrow"><select data-sel="flash"><option value="any">Any district</option>${biz.map(x => `<option value="${x.s}" ${flashS === x.s ? 'selected' : ''}>${x.d}</option>`).join('')}</select><button class="sun" data-g="flash" ${mk ? '' : 'disabled'}>${mk ? 'Drop it' : 'Market is closed'}</button></div></section>
+    <section class="gmsec" style="--c:#c77700"><h2>Flash sale</h2><p class="note">Drops one business at 40% off with a big popup on the shared screen. First tap wins. Computer players react in a few seconds. If the market is closed, queue it and it drops 5 seconds after the market opens.</p><div class="gmrow"><select data-sel="flash"><option value="any">Any district</option>${biz.map(x => `<option value="${x.s}" ${flashS === x.s ? 'selected' : ''}>${x.d}</option>`).join('')}</select><button class="sun" data-g="flash" ${mk || (live && !(V && V.flashQ)) ? '' : 'disabled'}>${mk ? 'Drop it now' : V && V.flashQ ? '✓ Queued for the market' : live ? 'Queue for the next market' : 'During the game'}</button></div></section>
 
     <section class="gmsec" style="--c:#7950f2"><h2>Twists</h2><div class="seg"><button data-g="audit" ${dis}>Audit the leader${live && lead ? ` (${esc(lead.name)})` : ''}</button><button data-g="windfall" ${dis}>Windfall to last place${live && last ? ` (${esc(last.name)})` : ''}</button></div></section>
 
     <section class="gmsec" style="--c:#868e96"><h2>Difficulty dials</h2>${Object.entries(DIALS).map(([k, d]) => `<p class="note" style="margin:10px 0 0;font-weight:600">${d.n}</p><div class="seg">${d.o.map(([v, l]) => `<button class="${S[k] === v ? 'on' : ''}" data-g="dial" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`).join('')}</section>
 
-    <section class="gmsec" style="--c:#141a22"><h2>God view</h2><p class="note">Only you see this.</p>
-      <p style="font-weight:600;margin:10px 0 0">Coming up this year</p><div class="god">${V && V.upcoming.length ? V.upcoming.map(u => `<div><b>Q${u.q}:</b> ${esc(u.t)}<br><small>${Object.entries(u.e).map(([k, v]) => `${BY[k].d} ${v > 0 ? '+' : ''}${v}%`).join(' · ') || 'No big moves'}</small></div>`).join('') : '<div class="note">Nothing scheduled right now.</div>'}</div>
-      <p style="font-weight:600;margin:12px 0 0">Everyone's secret tips</p><div class="god">${V ? V.tips.map(p => `<div><b style="color:${p.color}">${esc(p.name)}</b><br><small>${p.known.map(esc).join('<br>') || 'No tips yet'}</small></div>`).join('') : ''}</div>
-      <p style="font-weight:600;margin:12px 0 0">Standings</p><div class="god">${r.map((p, i) => `<div><b>${i + 1}. ${esc(p.name)}</b>${p.bot ? ' <small>cpu</small>' : ''} · ${money(val(S, p))} <small>· cash ${money(p.cash)} · ${p.opps.map(o => BY[o.s].d).join(', ') || 'owns nothing'}</small></div>`).join('')}</div></section>
+    ${godHTML()}
 
-    <section class="gmsec" style="--c:#20c997"><details><summary style="font:700 16px Sora,sans-serif;cursor:pointer">Use these controls on your phone</summary><p class="note">Scan this with your phone camera. It opens these controls already signed in. Keep this window off the shared screen.</p><div class="qr" style="max-width:220px;background:#fff;padding:8px;border-radius:12px">${phoneQR}</div><p class="note">Or on your phone: open the site, go to Host controls, and enter game <b>${esc(code)}</b> with PIN <b>${esc(pin)}</b>.</p></details></section>`) }
+    <section class="gmsec" style="--c:#20c997"><details><summary style="font:700 16px Sora,sans-serif;cursor:pointer">Use these controls on your phone</summary><p class="note">Scan this with your phone camera. It opens these controls already signed in. Keep this window off the shared screen.</p><div class="qr" style="max-width:220px;background:#fff;padding:8px;border-radius:12px">${phoneQR}</div><p class="note">Or on your phone: open the site, go to Host controls, and enter game <b>${esc(code)}</b> with PIN <b>${esc(pin)}</b>.</p></details></section>
+    ${S.phase !== 'lobby' ? analyticsHTML() : ''}`) }
 
   app.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; const g = b.dataset.g;
     if (g === 'sel') { sel = b.dataset.s; render(); return }
@@ -70,7 +100,7 @@ export async function runGM(app, code, pin) {
   if (!pin) { bad = true; askPin(''); return }
   net = await connect(code, m => { if (!m || bad) return;
     if (m.t === 'state' && m.code === code) { if (m.next) { if (!bad) { bad = true; sessionStorage.setItem('nh-gm-pin', pin); toast('Moving to game ' + m.next + '…'); setTimeout(() => go({ gm: m.next }), 600) } return } S = m; deadline = Date.now() + m.left * 1000; render() }
-    else if (m.t === 'gm' && m.code === code) { V = m; render() }
+    else if (m.t === 'gm' && m.code === code) { V = m; vAt = Date.now(); render() }
     else if (m.t === 'gmAck' && m.to === id) { if (m.bad) { bad = true; askPin(pin ? 'That PIN is not right for this game.' : ''); return } toast((m.ok ? '✓ ' : '✕ ') + m.t2) } });
   function askPin(msg) {
     $('gsub').textContent = 'Enter the PIN';
