@@ -1,7 +1,7 @@
-// Paste your Supabase project's URL and publishable (anon) key here.
-// Both are safe to put in a web page. Never put the service role key here.
-// Leave them empty to run in local test mode (works only between tabs on one computer).
+// Supabase project URL and publishable key. Both are safe to put in a public web page.
+// Never put the secret / service role key or the database password here.
+// Add &local to the URL to run in local test mode (tabs on one computer only).
 window.NH_CONFIG = {
-  SUPABASE_URL: '',
-  SUPABASE_ANON_KEY: ''
+  SUPABASE_URL: 'https://xtekfbvwlervljdkmfai.supabase.co',
+  SUPABASE_ANON_KEY: 'sb_publishable_oPcrb4cHivoDn9iOvxhMyQ_ECoksbe3'
 };
