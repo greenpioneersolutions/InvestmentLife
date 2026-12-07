@@ -1,16 +1,59 @@
 import { Game, IND, BY, RULES, PACES, STANCES, val, money, pc, esc, ranked, crowdLabel, cityMood, ord, howTo } from './engine.js';
 import { morph } from './dom.js';
 import { mapSVG } from './mapview.js';
-import { connect, mode } from './net.js';
+import { connect, mode, dbOn, saveGame, loadGame, gameExists } from './net.js';
 import { toast, confetti, localNote, go } from './app.js';
 import qrcode from './vendor/qrcode.mjs';
+
+// A timer that keeps full speed in a hidden tab (browsers slow down page timers there, not worker timers).
+function beat(ms, fn) {
+  try { const w = new Worker(URL.createObjectURL(new Blob([`setInterval(() => postMessage(0), ${ms})`], { type: 'text/javascript' }))); w.onmessage = fn; return () => w.terminate() }
+  catch (e) { const t = setInterval(fn, ms); return () => clearInterval(t) }
+}
+const BRIEF = 30000;   // host gone less than this: carry straight on. Longer: come back paused.
+const LISTEN = 3500;   // on start, listen this long for another screen already running the game
 
 export async function runHost(app, code) {
   let gmDirty = false, lastGm = 0, dirty = true, lastSent = 0, lastSave = 0, popSeen = {}, overShown = false, net = null, status = 'connecting';
   const game = new Game(code, () => { dirty = true; render() });
-  try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.code === code && s.G.phase !== 'over') { s.G.players.forEach(p => p.seen = Date.now()); game.G = s.G; if (s.G.phase !== 'lobby') s.G.paused = true; toast('Game restored. Press Resume when everyone is back.') } } catch (e) { }
+  clearInterval(game.timer);   // the game clock runs from beat() below instead
+  // This screen's id and lease. The lease is when it took charge of the game; if two screens ever run the same game, the newer lease wins.
+  const hid = Math.random().toString(36).slice(2, 10);
+  let lease = 0, seenLease = 0, active = false, other = null, stopClock = () => { }, pauseOnStart = false, dbKey = '', dbAt = 0, dbBusy = false, dbWarned = false;
+
+  // ---- Pick the game back up: this browser's save and the Supabase save, whichever is newer ----
+  const pinKey = 'nh-host-pin-' + code;
+  let local = null, carry = null;
+  try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.code === code) local = { G: s.G, lease: s.lease || 0, age: Date.now() - (s.at || 0) } } catch (e) { }
+  try { const c = JSON.parse(localStorage.getItem('nh-carry') || 'null'); if (c && c.to === code && Date.now() - c.at < 120000) carry = c } catch (e) { }
+  if (dbOn() && !carry) {
+    const pin = (local && local.G.gmPin) || sessionStorage.getItem(pinKey);
+    let remote = null;
+    if (pin) remote = await loadGame(code, pin, 3000).catch(() => null);
+    if (!remote && !local && await gameExists(code, 3000).catch(() => false)) { askPin(pin ? 'That PIN is not right for this game.' : ''); return }
+    if (remote) remote = { G: remote.state, lease: +remote.lease || 0, age: +remote.age_ms || 0 };
+    const newer = (a, b) => !b ? a : !a ? b : (a.lease !== b.lease ? (a.lease > b.lease ? a : b) : ((a.G.seq || 0) >= (b.G.seq || 0) ? a : b));
+    local = newer(local, remote);
+  }
+  if (local) { const s = local; s.G.players.forEach(p => p.seen = Date.now()); game.G = s.G; seenLease = s.lease;
+    const g = s.G, running = g.phase !== 'lobby' && g.phase !== 'over';
+    if (running && !g.paused && s.age > BRIEF) { pauseOnStart = true; toast('Game restored and paused. Press Resume when everyone is back.') }
+    else toast('Game restored. Picking up where it left off.') }
   // Moved here from a finished game with "New game code": keep the PIN and the setup, and the players follow on their own.
-  try { const c = JSON.parse(localStorage.getItem('nh-carry') || 'null'); if (c && c.to === code && Date.now() - c.at < 120000 && !game.G.players.length) { Object.assign(game.G, { gmPin: c.pin, pace: c.pace, bots: c.bots, years: c.years, news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') } } catch (e) { }
+  const ownPin = local ? local.G.gmPin : carry ? carry.pin : null;   // null: this screen doesn't know the PIN yet
+  if (carry && !game.G.players.length) { Object.assign(game.G, { gmPin: carry.pin, pace: carry.pace, bots: carry.bots, years: carry.years, news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') }
+
+  function askPin(msg) {
+    app.innerHTML = `<main class="land"><form class="panel" id="hpin" style="max-width:460px;margin:40px auto"><h2>Resume game ${esc(code)}</h2>
+      <p class="note">This game is saved. Enter its host PIN to pick it up on this screen. The PIN is shown in Host controls on the screen that was running it.</p>
+      ${msg ? `<p class="note" style="color:var(--down);font-weight:600">${esc(msg)}</p>` : ''}
+      <label class="field">Host PIN<input class="codein" id="hpinIn" maxlength="4" inputmode="numeric" autocomplete="off" required></label>
+      <div class="btns"><button class="go big" style="width:100%">Resume the game</button></div>
+      <div class="btns"><button type="button" id="hback">Back</button></div></form></main>`;
+    const f = document.getElementById('hpin'); document.getElementById('hpinIn').focus();
+    f.addEventListener('submit', e => { e.preventDefault(); const v = document.getElementById('hpinIn').value.trim(); if (!v) return; sessionStorage.setItem(pinKey, v); location.reload() });
+    document.getElementById('hback').addEventListener('click', () => { location.href = location.pathname });
+  }
   let moving = false;
   const G = () => game.G;
   const joinURL = (() => { const u = new URL(location.href); u.search = '?join=' + code + (mode() === 'local' && new URLSearchParams(location.search).has('local') ? '&local' : ''); return u.toString() })();
@@ -23,7 +66,7 @@ export async function runHost(app, code) {
     <main class="tv"><section><div class="pausebig" id="pausebig" hidden>⏸ Paused</div><div class="mapwrap"><div class="mapscroll"><svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Map of Neo Harbor"></svg></div>
       <div class="mlegend"><span><i style="background:#3ddc84"></i>booming glow</span><span><i style="background:#ff5c5c"></i>slump glow</span><span>Circles: businesses a district can support. Filled means owned.</span><span><i style="background:#ffc93c;border-radius:4px"></i>yellow number: deals for sale</span></div></div>
       <div class="below"><div class="card" style="border-top-color:#ffc93c"><h2>Around the city</h2><ul class="feed" id="feed"></ul></div><div class="card" style="border-top-color:#1fa35b"><h2 id="chartTitle">Net worth by year</h2><div class="fig" id="chart"></div></div></div></section>
-    <aside class="side"><div class="card" id="phase"></div><div class="card" style="border-top-color:#7950f2"><h2>Leaderboard</h2><div style="overflow-x:auto"><table class="lb" id="lb"></table></div></div></aside></main><div class="bigpop" id="bigpop" hidden></div>`;
+    <aside class="side"><div class="card" id="phase"></div><div class="card" style="border-top-color:#7950f2"><h2>Leaderboard</h2><div style="overflow-x:auto"><table class="lb" id="lb"></table></div></div></aside></main><div class="bigpop" id="bigpop" hidden></div><div class="hostover" id="hostover" hidden></div>`;
   const $ = id => document.getElementById(id);
 
   function clockText() { const g = G(); if (!['tips', 'market', 'review'].includes(g.phase)) return ''; if (g.paused) return '⏸ Paused'; const l = Math.max(0, g.left); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
@@ -94,12 +137,66 @@ export async function runHost(app, code) {
     const nudge = setInterval(() => { dirty = true }, 300);
     setTimeout(() => { clearInterval(nudge); localStorage.removeItem('nh-host'); go({ host: next }) }, 2000) }
 
-  function send() { if (!net) return; const now = Date.now(); if (dirty || now - lastSent > 2500) { if (dirty && now - (game.G.gmSeen || 0) < 15000) gmDirty = true; net.send(game.snapshot()); dirty = false; lastSent = now }
-    if (gmDirty || (now - lastGm > 3000 && now - (game.G.gmSeen || 0) < 15000)) { net.send(game.gmView()); gmDirty = false; lastGm = now }
-    if (now - lastSave > 1000 || lastSave < lastSent) save() }
-  function save() { lastSave = Date.now(); try { localStorage.setItem('nh-host', JSON.stringify({ at: lastSave, G: game.G })) } catch (e) { } }
-  addEventListener('pagehide', save);
-  function onMsg(m) { if (!m || !m.id) return;
+  // Every message out carries this screen's id and lease, so phones and other screens can tell hosts apart.
+  function send() { if (!net || !active) return; const now = Date.now(); if (dirty || now - lastSent > 2500) { if (dirty && now - (game.G.gmSeen || 0) < 15000) gmDirty = true; net.send({ ...game.snapshot(), hid, lease }); dirty = false; lastSent = now }
+    if (gmDirty || (now - lastGm > 3000 && now - (game.G.gmSeen || 0) < 15000)) { net.send({ ...game.gmView(), hid, lease }); gmDirty = false; lastGm = now }
+    if (now - lastSave > 1000 || lastSave < lastSent) save();
+    if (dbOn() && !dbBusy && dbKeyNow() !== dbKey && now - dbAt > 3000) saveDb() }
+  const dbKeyNow = () => game.G.seq + ':' + game.G.left + ':' + game.G.paused;   // the clock counts as a change worth saving
+  function save() { if (!active) return; lastSave = Date.now(); try { localStorage.setItem('nh-host', JSON.stringify({ at: lastSave, lease, G: game.G })) } catch (e) { } }
+  // The Supabase copy. Sent in the background; the game never waits for it, and a failed save is covered by the next one.
+  function saveDb() { dbBusy = true; dbAt = Date.now(); const key = dbKeyNow();
+    return saveGame(code, game.G.gmPin, game.G, lease).then(r => {
+      if (r === 'ok') dbKey = key;
+      else if (r === 'stale') standDown();
+      else if (r === 'denied' && !dbWarned) { dbWarned = true; toast('Cloud backup is off for this game: another recent game used this code. This screen still saves locally.') }
+    }).catch(() => { }).finally(() => { dbBusy = false }) }
+  addEventListener('pagehide', () => { if (!active) return; save(); if (dbOn() && dbKeyNow() !== dbKey) saveGame(code, game.G.gmPin, game.G, lease, true).catch(() => { }) });
+
+  // ---- One screen runs the game at a time ----
+  function start() { if (active) return; lease = Math.max(Date.now(), seenLease + 1); active = true; other = null; overlay('');
+    let last = Date.now();
+    stopClock = beat(250, () => { if (!active) return; const now = Date.now(); let n = 0;
+      while (now - last >= 1000 && n++ < 3) { last += 1000; game.tick() } if (now - last > 3000) last = now;
+      send() });
+    if (pauseOnStart) { pauseOnStart = false; if (!G().paused) game.hostAction('pause') }
+    dirty = true; send() }
+  function standDown() { if (!active) return; active = false; other = 'moved'; stopClock(); overlay('moved') }
+  function overlay(kind) { const el = $('hostover'); if (!el) return; el.hidden = !kind; if (!kind) { el.innerHTML = ''; return }
+    const pinIn = !ownPin ? `<label class="field">Host PIN<input class="codein" id="toPin" maxlength="4" inputmode="numeric" autocomplete="off"></label>` : '';
+    el.innerHTML = kind === 'moved'
+      ? `<div class="panel"><h2>This game moved to another screen</h2><p class="note">Another screen took over game ${esc(code)}. This one has stopped so the two don't clash.</p><div class="btns"><button class="sun big" data-ho="reload">Take it back</button></div></div>`
+      : kind === 'busy'
+      ? `<div class="panel"><h2>Game ${esc(code)} is already running on another screen</h2><p class="note">Taking over moves the game here and stops the other screen. Players stay in the game.</p>${pinIn}<div class="btns"><button class="sun big" data-ho="take">Take over here</button><button data-ho="leave">Leave it there</button></div></div>`
+      : `<div class="panel"><h2>Moving the game here…</h2><p class="note">Waiting for the other screen to hand over.</p></div>` }
+  async function takeOver() { const pin = ownPin || ($('toPin') && $('toPin').value.trim()); if (!pin) { toast('Enter the host PIN first.'); return }
+    overlay('wait'); let done;
+    const handed = new Promise(r => { done = r; setTimeout(() => r(null), 5000) });
+    handoff = m => done(m);
+    net.send({ t: 'takeover', id: 'host-' + hid, hid, pin: String(pin) });
+    const m = await handed; handoff = null;
+    if (m && m.ok === false) { toast('That PIN is not right for this game.'); overlay('busy'); return }
+    if (m && m.lease) seenLease = Math.max(seenLease, m.lease);
+    // The other screen saved on its way out. Load that copy, or the latest Supabase save if it never answered.
+    let s = null;
+    if (dbOn()) { const r = await loadGame(code, pin, 4000).catch(() => null); if (r) { s = r.state; seenLease = Math.max(seenLease, +r.lease || 0) } else if (!ownPin) { toast('That PIN is not right for this game.'); overlay('busy'); return } }
+    else { try { const l = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (l && l.G && l.G.code === code) { s = l.G; seenLease = Math.max(seenLease, l.lease || 0) } } catch (e) { } }
+    if (s) { s.players.forEach(p => p.seen = Date.now()); game.G = s; render() }
+    pauseOnStart = false;   // the game was live on the other screen a moment ago
+    start() }
+  let handoff = null;
+  app.addEventListener('click', e => { const b = e.target.closest('[data-ho]'); if (!b) return; const h = b.dataset.ho;
+    if (h === 'take') takeOver(); if (h === 'leave') location.href = location.pathname; if (h === 'reload') location.reload() });
+
+  function onMsg(m) { if (!m) return;
+    // Another screen running this game.
+    if ((m.t === 'state' || m.t === 'gm') && m.hid && m.hid !== hid && m.code === code) { seenLease = Math.max(seenLease, m.lease || 0);
+      if (active) { if ((m.lease || 0) > lease) standDown() } else if (!other) { other = m.hid; overlay('busy') } return }
+    if (m.t === 'takeover' && m.hid !== hid) { if (!active) return;
+      if (String(m.pin) !== String(G().gmPin)) { net.send({ t: 'handoff', to: m.hid, ok: false }); return }
+      save(); (dbOn() ? saveDb() : Promise.resolve()).then(() => { net.send({ t: 'handoff', to: m.hid, ok: true, lease }); standDown() }); return }
+    if (m.t === 'handoff') { if (m.to === hid && handoff) handoff(m); return }
+    if (!m.id || !active) return;
     if (m.t === 'hello') { const known = game.G.players.some(p => p.id === m.id); const p = game.hello(m.id, m.name); if (!p) { net.send({ t: 'full', to: m.id }); return } if (m.first || !known) dirty = true; return }
     if (m.t === 'act') game.action(m.id, m.a);
     if (m.t === 'gmHello' || m.t === 'gmAct') { if (String(m.pin) !== String(game.G.gmPin)) { net.send({ t: 'gmAck', to: m.id, ok: false, t2: 'Wrong PIN', bad: true }); return }
@@ -107,7 +204,7 @@ export async function runHost(app, code) {
       if (m.t === 'gmAct') { const r = game.gmAction(m.a) || { ok: true, t: 'Done' }; net.send({ t: 'gmAck', to: m.id, ok: r.ok, t2: r.t }) }
       gmDirty = true } }
 
-  app.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; const h = b.dataset.h;
+  app.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.disabled || !active) return; const h = b.dataset.h;
     if (h === 'full') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); return }
     if (h === 'controls') { save(); const w = window.open(gmURL, 'nh-gm-' + code, 'popup,width=520,height=900'); if (!w) toast('Allow pop-ups for this site to open the host controls.'); return }
     if (h === 'kick') { game.kick(b.dataset.id); return }
@@ -115,11 +212,12 @@ export async function runHost(app, code) {
     if (h === 'newgame') { game.gmAction({ t: 'newcode' }); return }
     if (h === 'more') { game.gmAction({ t: 'more', v: 1 }); return }
     game.hostAction(h) });
-  addEventListener('keydown', e => { if ((e.key === 'p' || e.key === 'P') && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { const g = G(); if (g.phase !== 'lobby' && g.phase !== 'over') game.hostAction('pause') } });
+  addEventListener('keydown', e => { if (active && (e.key === 'p' || e.key === 'P') && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { const g = G(); if (g.phase !== 'lobby' && g.phase !== 'over') game.hostAction('pause') } });
   app.addEventListener('change', e => { const s = e.target.closest('[data-o]'); if (!s) return; const k = s.dataset.o; game.setOption(k, k === 'years' ? +s.value : s.value) });
   new ResizeObserver(() => paintChart()).observe($('chart'));
   render();
   setInterval(() => { paintMeta(); const g = G(); if (['tips', 'market', 'review', 'lobby'].includes(g.phase)) { const ph = $('phase'); if (document.activeElement.tagName !== 'SELECT' || !ph.contains(document.activeElement)) morph(ph, phaseHTML()) } }, 1000);
-  net = await connect(code, onMsg, s => { status = s; paintMeta() });
-  setInterval(send, 300); send();
+  net = await connect(code, onMsg, s => { status = s; paintMeta() }, { worker: true });
+  // Listen first. If another screen is already running this game, it shows up within a few seconds and we ask before taking over.
+  setTimeout(() => { if (!other && !active) start() }, LISTEN);
 }

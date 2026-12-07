@@ -239,3 +239,12 @@ button.buy.bid{background:var(--sun);border-color:var(--sun);color:#2b2200}
 .tile{background:#f6f8fa;border-radius:12px;padding:10px;text-align:center}.tile b{display:block;font:800 24px Sora,sans-serif}.tile span{font-size:12px;color:#5f6b78}
 .atab{width:100%;border-collapse:collapse;font-size:13px}.atab th,.atab td{padding:6px;text-align:center;border-bottom:1px solid #e9edf2}.atab th{font-size:11px;color:#5f6b78}.atab td:first-child,.atab th:first-child{text-align:left;white-space:nowrap}
 .nwbar{display:grid;grid-template-columns:90px minmax(0,1fr) 80px;gap:8px;align-items:center;margin-top:6px;font-size:13px}.nwbar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nwbar div{background:#eef0f3;border-radius:999px;height:12px;overflow:hidden}.nwbar i{display:block;height:100%;border-radius:999px}.nwbar b{text-align:right}
+
+/* Host screen: another screen is running this game, or took it over */
+.hostover{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(8,20,26,.72);padding:16px}
+.hostover[hidden]{display:none}
+.hostover .panel{max-width:520px;width:100%}
+/* Phone: the big screen has gone quiet. Display only; the game itself is untouched. */
+.gonebar{position:sticky;top:0;z-index:25;display:grid;gap:2px;background:var(--sun);color:#2b2200;padding:10px 16px;font-size:14px;text-align:center}
+.gonebar b{font:700 16px Sora,sans-serif}
+body.hostgone .pbody button:not([data-a="tab"]):not([data-a="filter"]):not([data-a="leave"]),body.hostgone .readybar button{opacity:.45}

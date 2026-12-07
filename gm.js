@@ -108,8 +108,8 @@ export async function runGM(app, code, pin) {
   setInterval(() => { const t = $('gtime'); if (t) t.textContent = clock() }, 250);
   if (!pin) { bad = true; askPin(''); return }
   net = await connect(code, m => { if (!m || bad) return;
-    if (m.t === 'state' && m.code === code) { if (m.next) { if (!bad) { bad = true; sessionStorage.setItem('nh-gm-pin', pin); toast('Moving to game ' + m.next + '…'); setTimeout(() => go({ gm: m.next }), 600) } return } S = m; deadline = Date.now() + m.left * 1000; render() }
-    else if (m.t === 'gm' && m.code === code) { V = m; vAt = Date.now(); render() }
+    if (m.t === 'state' && m.code === code) { if (m.next) { if (!bad) { bad = true; sessionStorage.setItem('nh-gm-pin', pin); toast('Moving to game ' + m.next + '…'); setTimeout(() => go({ gm: m.next }), 600) } return } if (S && (m.lease || 0) < (S.lease || 0)) return; S = m; deadline = Date.now() + m.left * 1000; render() }
+    else if (m.t === 'gm' && m.code === code) { if (V && (m.lease || 0) < (V.lease || 0)) return; V = m; vAt = Date.now(); render() }
     else if (m.t === 'gmAck' && m.to === id) { if (m.bad) { bad = true; askPin(pin ? 'That PIN is not right for this game.' : ''); return } toast((m.ok ? '✓ ' : '✕ ') + m.t2) } });
   function askPin(msg) {
     $('gsub').textContent = 'Enter the PIN';

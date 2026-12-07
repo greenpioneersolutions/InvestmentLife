@@ -7,7 +7,7 @@ import { toast, confetti, localNote, pid, go } from './app.js';
 export async function runPlayer(app, code, name) {
   if (!name) { go({ join: code }); return }
   const id = pid();
-  let S = null, tab = 'market', filter = null, lastPhase = null, lastYear = 0, lastNote = null, deadline = 0, pending = {}, swap = { to: '', give: '', get: '' }, popSeen = {}, overDone = false, lost = false, moved = false, lastLook = null, net;
+  let S = null, tab = 'market', filter = null, lastPhase = null, lastYear = 0, lastNote = null, deadline = 0, pending = {}, swap = { to: '', give: '', get: '' }, popSeen = {}, overDone = false, lost = false, moved = false, lastLook = null, net, heard = 0, hostGone = false;
   const $ = s => document.getElementById(s);
   app.innerHTML = `${localNote()}<div class="ph"><header class="phead"><div class="who"><i id="pcolor" style="background:#888"></i><span id="pname">${esc(name)}</span></div><div class="ph-time" id="ptime"></div><div class="ph-phase" id="pphase">Connecting to game ${esc(code)}…</div></header>
     <div class="pnews" id="pnews" hidden></div><div id="pmoney"></div><div class="pbody" id="pbody"><div class="wait"><p class="note">Looking for game</p><p class="huge">${esc(code)}</p><p class="note" id="waitmsg">Make sure the big screen is showing this code.</p></div></div></div>
@@ -18,7 +18,7 @@ export async function runPlayer(app, code, name) {
   const priv = () => (S && S.priv && S.priv[id]) || { known: [], swapsIn: [] };
   const send = a => net && net.send({ t: 'act', id, a });
 
-  function clock() { if (S && S.paused && S.phase !== 'lobby' && S.phase !== 'over') return '⏸'; if (!S || !['tips', 'market', 'review'].includes(S.phase)) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
+  function clock() { if (hostGone) return '⏸'; if (S && S.paused && S.phase !== 'lobby' && S.phase !== 'over') return '⏸'; if (!S || !['tips', 'market', 'review'].includes(S.phase)) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
   function paintClock() { const t = $('ptime'); t.textContent = clock(); t.classList.toggle('hot', S && S.phase === 'market' && (deadline - Date.now()) < 10500) }
 
   function dealCard(d, m) { const e = econ(S, d, 1), y = Math.round(4 * e.profit / d.price * 100), n = count(S, d.s), c = cap(S, d.s);
@@ -83,7 +83,9 @@ export async function runPlayer(app, code, name) {
     const body = $('pbody'); if (body.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     morph(body, tab === 'market' ? tabMarket(m) : tab === 'mine' ? tabMine(m) : tab === 'tips' ? tabTips() : tab === 'trade' ? tabTrade(m) : tabCity()) }
 
-  function onState(st) { if (st.code !== code) return; if (S && st.seq < S.seq && st.seq > 3) return;
+  // Only listen to the newest host screen (highest lease). Within one screen, ignore out-of-order states.
+  function onState(st) { if (st.code !== code) return; if (S && (st.lease || 0) < (S.lease || 0)) return; if (S && st.hid === S.hid && st.seq < S.seq && st.seq > 3) return;
+    heard = Date.now(); if (hostGone) { hostGone = false; paintGone() }
     // The host moved everyone to a new game code. Follow it, keeping this player's name and id.
     if (st.next) { if (!moved) { moved = true; toast('Joining the new game ' + st.next + '…'); const u = new URLSearchParams(location.search), p = { play: st.next }; for (const k of ['pid', 'name']) if (u.get(k)) p[k] = u.get(k); setTimeout(() => go(p), 600) } return }
     S = st; deadline = Date.now() + st.left * 1000; lost = false;
@@ -95,7 +97,7 @@ export async function runPlayer(app, code, name) {
     render() }
   const start = Date.now();
 
-  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !S) return; const a = b.dataset.a, m = me();
+  app.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.disabled || !S) return; if (hostGone && !['tab', 'filter', 'leave'].includes(b.dataset.a)) { toast('Waiting for the big screen. Try again in a moment.'); return } const a = b.dataset.a, m = me();
     if (a === 'leave') { go({}); return } if (!m) return;
     if (a === 'tab') { tab = b.dataset.t; window.scrollTo(0, 0); render(); return }
     if (a === 'filter' || a === 'dist') { filter = b.dataset.s || null; if (a === 'dist') tab = 'market'; render(); return }
@@ -108,9 +110,13 @@ export async function runPlayer(app, code, name) {
     if (a === 'swap') { const to = S.players.find(p => p.id === swap.to); if (!to) return; const give = swap.give || (m.opps[0] && m.opps[0].id), get = swap.get && to.opps.some(o => o.id === swap.get) ? swap.get : (to.opps[0] && to.opps[0].id); send({ t: 'swap', to: to.id, give, get }); b.disabled = true; b.textContent = 'Sent…'; return } });
   app.addEventListener('change', e => { const s = e.target.closest('[data-s]'); if (!s) return; swap[s.dataset.s] = s.value; if (s.dataset.s === 'to') swap.get = ''; s.blur(); render() });
 
+  // The host sends at least every 2.5 seconds. Fifteen seconds of silence means the big screen is away.
+  // This only changes what this phone shows; it never changes the game.
+  function paintGone() { document.body.classList.toggle('hostgone', hostGone); let b = $('gonebar'); if (hostGone && !b) { b = document.createElement('div'); b.id = 'gonebar'; b.className = 'gonebar'; b.innerHTML = '<b>Waiting for the big screen…</b><span>Your money and businesses are safe. This clears by itself when the host is back.</span>'; app.prepend(b) } if (!hostGone && b) b.remove(); paintClock() }
+  setInterval(() => { const g = !!S && !S.next && Date.now() - heard > 15000; if (g !== hostGone) { hostGone = g; paintGone() } }, 1000);
   setInterval(paintClock, 250);
   net = await connect(code, msg => { if (!msg) return; if (msg.t === 'state') onState(msg); else if (msg.t === 'full' && msg.to === id) { $('pbody').innerHTML = `<div class="wait"><p class="huge">Sorry</p><p>This game is full or the host removed you.</p><button onclick="location.href=location.pathname">Back</button></div>` } }, s => { if (s !== 'live') toast('Reconnecting…') });
   const hello = first => net.send({ t: 'hello', id, name, first });
   hello(true); setInterval(() => hello(false), 4000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { hello(true); lastLook = null; render() } });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { heard = Math.max(heard, Date.now() - 5000); hello(true); lastLook = null; render() } });
 }

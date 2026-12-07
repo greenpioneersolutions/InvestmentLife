@@ -1,4 +1,4 @@
-import { mode } from './net.js';
+import { mode, dbOn, gameExists } from './net.js';
 import { esc } from './engine.js';
 
 const q = new URLSearchParams(location.search);
@@ -21,12 +21,14 @@ function landing() {
         <label class="field">Game code<input class="codein" id="code" maxlength="4" autocomplete="off" autocapitalize="characters" value="${esc(code)}" required></label>
         <label class="field">Your name<input id="name" maxlength="14" autocomplete="nickname" value="${esc(name)}" required></label>
         <div class="btns"><button class="go big" style="width:100%">Join</button></div></form>
-      ${code ? '' : `<section class="panel"><h2>Host on the big screen</h2><p class="note">Open this on the laptop connected to the TV and share that screen in Zoom. Players join with the code it shows.</p><div class="btns"><button class="sun big" id="hostBtn" type="button">Host a new game</button></div>${resumeHTML()}</section>`}
+      ${code ? '' : `<section class="panel"><h2>Host on the big screen</h2><p class="note">Open this on the laptop connected to the TV and share that screen in Zoom. Players join with the code it shows.</p><div class="btns"><button class="sun big" id="hostBtn" type="button">Host a new game</button></div>${resumeHTML()}${dbOn() ? `<details class="note" style="margin-top:12px"><summary>Resume a game from another computer</summary><form id="moveForm"><p>Enter the game code and its host PIN. The PIN is in Host controls on the screen that was running it.</p><div class="opts"><label class="field">Game code<input class="codein" id="mvcode" maxlength="4" autocomplete="off" autocapitalize="characters" required></label><label class="field">Host PIN<input class="codein" id="mvpin" maxlength="4" inputmode="numeric" autocomplete="off" required></label></div><div class="btns"><button class="go" style="width:100%">Resume here</button></div></form></details>` : ''}</section>`}
     </div>${code ? '' : `<form class="panel" id="gmForm" style="margin-top:16px"><h2>Host controls</h2><p class="note">For the host. Start the game, pause it and pull the levers: the central bank, City Hall, breaking news and flash sales. Easiest: press <b>Host controls</b> on the big screen. To use your phone, scan the QR code in that window, or enter the code and PIN shown there.</p><div class="opts"><label class="field">Game code<input class="codein" id="gmcode" maxlength="4" autocomplete="off" autocapitalize="characters" required></label><label class="field">PIN<input class="codein" id="gmpin" maxlength="4" inputmode="numeric" autocomplete="off" required></label></div><div class="btns"><button class="go big" style="width:100%">Open the remote</button></div></form>`}</main>`;
   document.getElementById(code ? 'name' : 'code').focus();
   document.getElementById('joinForm').addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z]/g, ''), n = document.getElementById('name').value.trim(); if (c.length !== 4 || !n) return; localStorage.setItem('nh-name', n); go({ play: c }) });
   const gf = document.getElementById('gmForm'); if (gf) gf.addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('gmcode').value.toUpperCase().replace(/[^A-Z]/g, ''), pn = document.getElementById('gmpin').value.trim(); if (c.length !== 4 || !pn) return; sessionStorage.setItem('nh-gm-pin', pn); go({ gm: c }) });
-  const hb = document.getElementById('hostBtn'); if (hb) hb.addEventListener('click', () => go({ host: newCode() }));
+  // Skip codes that a recent saved game is still using.
+  const hb = document.getElementById('hostBtn'); if (hb) hb.addEventListener('click', async () => { hb.disabled = true; let c = newCode(); for (let i = 0; i < 5 && dbOn(); i++) { if (!await gameExists(c, 2500).catch(() => false)) break; c = newCode() } go({ host: c }) });
+  const mf = document.getElementById('moveForm'); if (mf) mf.addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('mvcode').value.toUpperCase().replace(/[^A-Z]/g, ''), pn = document.getElementById('mvpin').value.trim(); if (c.length !== 4 || !pn) return; sessionStorage.setItem('nh-host-pin-' + c, pn); go({ host: c }) });
   const rb = document.getElementById('resumeBtn'); if (rb) rb.addEventListener('click', () => go({ host: rb.dataset.code }));
 }
 // The host controls PIN, in order: a phone QR link (#pin=...), this browser hosting the game, a PIN typed in, the URL.

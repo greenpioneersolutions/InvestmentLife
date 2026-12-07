@@ -10,16 +10,22 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 
 - **Host** (`?host=CODE`): the laptop on the TV. It runs the whole game engine and broadcasts the full game state about 3 times a second.
 - **Players** (`?play=CODE`): the phones. They send actions like buy, sell, swap and ready, and render whatever state the host sends.
-- **Transport:** Supabase Realtime broadcast on the channel `neoharbor-CODE`. No database tables are used.
-- **Host reload:** the host saves the game to localStorage. If its tab reloads, the game comes back paused at the same point. Press Resume.
+- **Transport:** Supabase Realtime broadcast on the channel `neoharbor-CODE`. Gameplay never waits on the database.
+- **Saves:** the host saves the game to localStorage every second, and to the Supabase `games` table in the background every 3 seconds (only when something changed, including the clock) and again when the tab closes.
+- **Host reload:** the game comes back from whichever save is newer. If the host was gone under 30 seconds, the game carries straight on. If longer, it comes back paused. Press Resume.
+- **Another computer:** on the landing page, "Resume a game from another computer" takes the game code and the host PIN and loads the game from Supabase. Opening `?host=CODE` for a saved game on a new computer asks for the PIN too.
+- **One host at a time:** a host screen listens for 3.5 seconds before it starts. If another screen is already running the game, it asks before taking over ("Take over here"), and the old screen stops and shows "This game moved to another screen". Every message carries the screen's lease (when it took charge), and phones only follow the newest one.
+- **Host away:** the game clock only runs on the host, so nothing moves while it's gone. If a phone hears nothing for 15 seconds, it shows "Waiting for the big screen…" and greys out buying until the host is back. This is display only and never changes the game.
+- **Hidden host tab:** the host's game clock and realtime heartbeat run in Web Workers, so the game keeps full speed when the host window is minimized or behind another tab.
 - **Phone reload:** each phone keeps its player id in localStorage. A reloaded phone rejoins as the same player.
 
 ## Setup
 
 1. Create a free Supabase project.
 2. Copy the Project URL and the publishable (anon) key from Project Settings > API into `config.js`. Never use the service role key.
-3. Realtime broadcast works on public channels by default. If you turned on "private channels only" under Realtime settings, turn it off for this project.
-4. Deploy as a static site. For Render:
+3. Create the saves table and functions: `supabase link --project-ref <ref>` then `supabase db push` (see `supabase/migrations`). The table is locked; the browser only reaches it through `save_game`, `load_game` and `game_exists`, and the first two check the host PIN. Saves untouched for 7 days are cleared when a new game is created.
+4. Realtime broadcast works on public channels by default. If you turned on "private channels only" under Realtime settings, turn it off for this project.
+5. Deploy as a static site. For Render:
    - New > Static Site and pick this repo.
    - Build command: none.
    - Publish directory: `.`
@@ -69,7 +75,7 @@ Each move shows on the big screen as breaking news. From the controls you can:
 
 ## Local testing without Supabase
 
-Leave `config.js` empty, or add `&local` to the URL. Tabs in one browser then talk to each other over BroadcastChannel.
+Leave `config.js` empty, or add `&local` to the URL. Tabs in one browser then talk to each other over BroadcastChannel. Saves then stay in localStorage only.
 
 Serve the folder with `python3 -m http.server`, then open:
 - `/?host=TEST&local`
@@ -87,7 +93,8 @@ Serve the folder with `python3 -m http.server`, then open:
 - `gm.js`: host controls (Game Master).
 - `dom.js`: updates the screen in place, so redraws don't flash or reset what you're reading.
 - `mapview.js`: the Neo Harbor map.
-- `net.js`: realtime transport.
+- `net.js`: realtime transport and the Supabase save/load calls.
+- `supabase/migrations`: the `games` table and its functions.
 - `app.js`: landing page and routing.
 - `style.css`: all styles.
 
