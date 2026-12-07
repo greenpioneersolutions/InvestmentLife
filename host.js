@@ -1,4 +1,5 @@
-import { Game, IND, BY, RULES, PACES, STANCES, val, money, pc, esc, ranked, crowdLabel, cityMood, ord } from './engine.js';
+import { Game, IND, BY, RULES, PACES, STANCES, val, money, pc, esc, ranked, crowdLabel, cityMood, ord, howTo } from './engine.js';
+import { morph } from './dom.js';
 import { mapSVG } from './mapview.js';
 import { connect, mode } from './net.js';
 import { toast, confetti, localNote, go } from './app.js';
@@ -10,28 +11,31 @@ export async function runHost(app, code) {
   try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.code === code && s.G.phase !== 'over') { s.G.players.forEach(p => p.seen = Date.now()); game.G = s.G; if (s.G.phase !== 'lobby') s.G.paused = true; toast('Game restored. Press Resume when everyone is back.') } } catch (e) { }
   const G = () => game.G;
   const joinURL = (() => { const u = new URL(location.href); u.search = '?join=' + code + (mode() === 'local' && new URLSearchParams(location.search).has('local') ? '&local' : ''); return u.toString() })();
+  // Host controls (the Game Master remote) open in their own window, so they stay off the shared screen.
+  const gmURL = (() => { const u = new URL(location.href); u.hash = ''; u.search = '?gm=' + code + (mode() === 'local' && new URLSearchParams(location.search).has('local') ? '&local' : ''); return u.toString() })();
   const qr = (() => { const q = qrcode(0, 'M'); q.addData(joinURL); q.make(); return q.createSvgTag({ cellSize: 4, margin: 0, scalable: true }) })();
 
   app.innerHTML = `${localNote()}<header class="top"><h1>Investment <span>Life</span></h1><div class="meta" id="meta"></div></header>
     <div class="news" id="news"><b>NEWS</b><span id="newsText"></span></div>
     <main class="tv"><section><div class="mapwrap"><div class="mapscroll"><svg id="map" viewBox="0 0 1000 600" role="img" aria-label="Map of Neo Harbor"></svg></div>
       <div class="mlegend"><span><i style="background:#3ddc84"></i>booming glow</span><span><i style="background:#ff5c5c"></i>slump glow</span><span>Circles: businesses a district can support. Filled means owned.</span><span><i style="background:#ffc93c;border-radius:4px"></i>yellow number: deals for sale</span></div></div>
-      <div class="below"><div class="card" style="border-top-color:#ffc93c"><h2>Around the city</h2><ul class="feed" id="feed"></ul></div><div class="card" style="border-top-color:#1fa35b"><h2>Net worth by year</h2><div class="fig" id="chart"></div></div></div></section>
+      <div class="below"><div class="card" style="border-top-color:#ffc93c"><h2>Around the city</h2><ul class="feed" id="feed"></ul></div><div class="card" style="border-top-color:#1fa35b"><h2 id="chartTitle">Net worth by year</h2><div class="fig" id="chart"></div></div></div></section>
     <aside class="side"><div class="card" id="phase"></div><div class="card" style="border-top-color:#7950f2"><h2>Leaderboard</h2><div style="overflow-x:auto"><table class="lb" id="lb"></table></div></div></aside></main>`;
   const $ = id => document.getElementById(id);
 
   function clockText() { const g = G(); if (!['tips', 'market', 'review'].includes(g.phase)) return ''; const l = Math.max(0, g.left); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` }
   function paintMeta() { const g = G(); const ph = { lobby: 'Waiting for players', tips: 'Tips and trades', market: 'Deal market open', year: 'The year plays out', review: 'Year results', over: 'Game over' }[g.phase];
-    $('meta').innerHTML = `<span class="pill code">${code}</span>${g.phase !== 'lobby' ? `<span class="pill">Neo Harbor: ${cityMood(g)}</span>${g.rate ? `<span class="pill" style="background:${g.rate > 0 ? '#1fa35b' : '#e5483b'}">Bank: ${STANCES[g.rate]}</span>` : ''}<span class="pill">${g.phase === 'over' ? 'Final' : `Year ${g.year} of ${g.years}`}</span>` : ''}<span class="pill ${g.phase === 'market' ? 'hot' : ''}">${g.paused ? 'Paused' : ph}</span>${clockText() ? `<span class="pill clock">${clockText()}</span>` : ''}<span class="pill" title="Connection">${status === 'live' ? '● live' : '○ ' + status}</span>${g.phase !== 'lobby' && g.phase !== 'over' ? `<button data-h="pause">${g.paused ? 'Resume' : 'Pause'}</button>` : ''}${g.phase !== 'lobby' ? '<button data-h="pinToast" title="Show the Game Master PIN for a few seconds">Remote PIN</button>' : ''}<button data-h="full">Full screen</button>` }
+    morph($('meta'), `<span class="pill code">${code}</span>${g.phase !== 'lobby' ? `<span class="pill">Neo Harbor: ${cityMood(g)}</span>${g.rate ? `<span class="pill" style="background:${g.rate > 0 ? '#1fa35b' : '#e5483b'}">Bank: ${STANCES[g.rate]}</span>` : ''}<span class="pill">${g.phase === 'over' ? 'Final' : `Year ${g.year} of ${g.years}`}</span>` : ''}<span class="pill ${g.phase === 'market' ? 'hot' : ''}">${g.paused ? 'Paused' : ph}</span>${clockText() ? `<span class="pill clock">${clockText()}</span>` : ''}<span class="pill" title="Connection">${status === 'live' ? '● live' : '○ ' + status}</span>${g.phase !== 'lobby' && g.phase !== 'over' ? `<button data-h="pause">${g.paused ? 'Resume' : 'Pause'}</button>` : ''}<button data-h="controls" title="Opens the Game Master controls in their own window. Don't share that window.">Host controls${Date.now() - (g.gmSeen || 0) < 15000 ? ' ●' : ''}</button><button data-h="full">Full screen</button>`) }
   function readyRow() { const g = G(), hs = g.players.filter(p => !p.bot); const n = hs.filter(p => p.ready).length; return `<p class="note" style="margin-top:10px">${n} of ${hs.length} players are done. The timer skips ahead when everyone is.</p><div class="roster">${hs.map(p => `<span class="${p.ready ? 'rdy' : ''} ${game.online(p) ? '' : 'off'}"><i class="dot" style="background:${p.color}"></i>${esc(p.name)}${p.ready ? ' ✓' : ''}</span>`).join('')}</div>` }
   function phaseHTML() { const g = G(), hs = g.players.filter(p => !p.bot);
-    if (g.phase === 'lobby') { const fill = Math.max(0, 6 - hs.length);
+    if (g.phase === 'lobby') { const fill = Math.min(5, Math.max(0, 6 - hs.length)), nb = g.bots === 'fill' ? fill : +g.bots;
       return `<h2>Join the game</h2><div class="join"><div class="qr">${qr}</div><div><p class="note" style="margin:0">Scan with your phone camera or go to</p><p class="url">${esc(joinURL.replace(/^https?:\/\//, '').replace(/\?.*$/, ''))}</p><p class="note" style="margin:0">and enter code</p><p class="bigcode">${code}</p></div></div>
         <p style="margin-top:12px;font-weight:600">${hs.length ? `${hs.length} player${hs.length > 1 ? 's' : ''} in the lobby` : 'Waiting for the first player…'}</p><div class="roster">${hs.map(p => `<span class="${game.online(p) ? '' : 'off'}"><i class="dot" style="background:${p.color}"></i>${esc(p.name)} <button data-h="kick" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')}</div>
         <div class="opts" style="margin-top:14px"><label class="field">Pace<select data-o="pace">${Object.keys(PACES).map(k => `<option value="${k}" ${g.pace === k ? 'selected' : ''}>${{ normal: 'Normal · 30 min', quick: 'Quick · 20 min', relaxed: 'Relaxed · 40 min' }[k]}</option>`).join('')}</select></label>
-        <label class="field">Computer players<select data-o="bots"><option value="fill" ${g.bots === 'fill' ? 'selected' : ''}>Fill to 6${hs.length < 6 ? ` (+${fill})` : ''}</option>${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${String(g.bots) === String(n) ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="field">Computer players<select data-o="bots">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${String(g.bots) === String(n) ? 'selected' : ''}>${n ? n : 'None'}</option>`).join('')}<option value="fill" ${g.bots === 'fill' ? 'selected' : ''}>Fill to 6 players${hs.length < 6 ? ` (+${fill})` : ''}</option></select></label>
         <label class="field">Years<select data-o="years">${[3, 4, 5].map(n => `<option value="${n}" ${g.years === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
-        <p class="note" style="margin-top:12px">Game Master remote: on your phone open the site, tap Game Master and use code <b>${code}</b> with PIN <b id="pin" data-pin="${g.gmPin}">••••</b> <button data-h="pin" style="min-height:28px;font-size:12px">Show PIN</button>${Date.now() - (g.gmSeen || 0) < 15000 ? ' <b class="up">● Remote connected</b>' : ''}</p><div class="btns"><button class="sun big" data-h="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
+        <p class="note" style="margin-top:12px">${nb ? `${nb} computer player${nb > 1 ? 's' : ''} will join when you start.` : 'No computer players. Only the people on phones will play.'}</p>
+        <p class="note" style="margin-top:6px"><b>Host controls</b> (top right) open in their own window. Share only this game window in Zoom so players can't see them. You can move the controls to your phone from there.${Date.now() - (g.gmSeen || 0) < 15000 ? ' <b class="up">● Controls connected</b>' : ''}</p><div class="btns"><button class="sun big" data-h="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
     if (g.phase === 'tips') return `<h2>Year ${g.year}: tips and trades</h2><p class="huge">${clockText()}</p><p>Everyone has two secret tips on their phone. Read the map. Buy tips and trade before the market opens.</p>${readyRow()}<div class="btns"><button class="sun big" data-h="next">Open the market now</button></div>`;
     if (g.phase === 'market') { const open = g.deals.filter(d => !d.owner).length, buys = g.log.filter(l => l.t.startsWith('bought the')).slice(0, 5);
       return `<h2>The deal market is open</h2><p class="huge">${clockText()}</p><p style="font-weight:600">${open} of ${g.deals.length} businesses still for sale</p><ul class="feed">${buys.map(l => `<li><span class="dot" style="background:${l.c}"></span><b>${esc(l.n)}</b>&nbsp;${esc(l.t)}</li>`).join('') || '<li class="mut">No one has bought yet…</li>'}</ul>${readyRow()}<div class="btns"><button class="sun big" data-h="next">Close the market</button></div>` }
@@ -43,7 +47,10 @@ export async function runHost(app, code) {
     return '' }
   function lbHTML() { const g = G(), rows = ranked(g), final = g.phase === 'over';
     return `<thead><tr><th>Player</th><th>Net worth</th><th>${final ? 'Total profit' : 'This year'}</th><th>Owns</th></tr></thead><tbody>${rows.map((p, i) => { const pr = final ? p.income : p.yearIncome; return `<tr style="${game.online(p) ? '' : 'opacity:.5'}"><td>${g.phase !== 'lobby' ? `<b>${i + 1}</b> ` : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.bot ? ' <span class="mut" style="font-size:12px">cpu</span>' : ''}</td><td><b>${money(val(g, p))}</b></td><td class="${pr >= 0 ? 'up' : 'down'}">${pr >= 0 ? '+' : ''}${money(pr)}</td><td><span class="chips">${p.opps.map(o => `<span class="chip" style="background:${BY[o.s].c}" title="${esc(o.n)}">${esc(BY[o.s].n.split(' ')[0])}</span>`).join('')}</span></td></tr>` }).join('')}</tbody>` }
-  function paintChart() { const g = G(), el = $('chart'), W = el.clientWidth, Hh = el.clientHeight; if (!W || g.phase === 'lobby' || !g.players.some(p => p.hist.filter(v => v != null).length > 1)) { el.innerHTML = '<p class="note">The chart fills in as the years go by.</p>'; return }
+  function paintChart() { const g = G(), el = $('chart'), W = el.clientWidth, Hh = el.clientHeight;
+    $('chartTitle').textContent = g.phase === 'lobby' ? 'How to play' : 'Net worth by year';
+    if (g.phase === 'lobby') { morph(el, `<ol class="howto">${howTo().map(t => `<li>${t}</li>`).join('')}</ol>`); return }
+    if (!W || !g.players.some(p => p.hist.filter(v => v != null).length > 1)) { el.innerHTML = '<p class="note">The chart fills in as the years go by.</p>'; return }
     const l = 56, r = W - 60, t = 12, b = Hh - 26; const all = g.players.flatMap(p => p.hist).filter(v => v != null), mn = Math.min(...all) * .95, mx = Math.max(...all) * 1.03;
     const X = i => l + i * (r - l) / g.years, Y = v => b - (v - mn) / (mx - mn || 1) * (b - t); const step = [1000, 2000, 5000, 10000, 20000, 50000, 100000].find(x => (mx - mn) / x <= 5) || 200000; const ticks = []; for (let v = Math.ceil(mn / step) * step; v <= mx; v += step) ticks.push(v);
     let s = ticks.map(v => `<line x1="${l}" x2="${r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="var(--mut)">$${Math.round(v / 1000)}K</text>`).join('');
@@ -53,8 +60,8 @@ export async function runHost(app, code) {
   function render() { const g = G(); if (g.popK && !popSeen[g.popK]) popSeen = { [g.popK]: Date.now() };
     $('map').innerHTML = mapSVG(g, { popAge: g.popK ? (Date.now() - popSeen[g.popK]) / 1000 : 9 });
     $('news').querySelector('b').textContent = g.newsTag || 'NEWS'; $('newsText').textContent = g.news; $('news').classList.toggle('swan', !!g.swan);
-    paintMeta(); const ph = $('phase'); if (!ph.contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') ph.innerHTML = phaseHTML();
-    $('lb').innerHTML = lbHTML(); $('feed').innerHTML = g.log.slice(0, 30).map(l => `<li><span class="dot" style="background:${l.c}"></span>${l.n ? `<b>${esc(l.n)}</b>&nbsp;` : ''}${esc(l.t)}</li>`).join(''); paintChart();
+    paintMeta(); const ph = $('phase'); if (!ph.contains(document.activeElement) || document.activeElement.tagName !== 'SELECT') morph(ph, phaseHTML());
+    morph($('lb'), lbHTML()); morph($('feed'), g.log.slice(0, 30).map(l => `<li><span class="dot" style="background:${l.c}"></span>${l.n ? `<b>${esc(l.n)}</b>&nbsp;` : ''}${esc(l.t)}</li>`).join('')); paintChart();
     if (g.phase === 'over' && !overShown) { overShown = true; confetti() } if (g.phase !== 'over') overShown = false }
 
   function send() { if (!net) return; const now = Date.now(); if (dirty || now - lastSent > 2500) { if (dirty && now - (game.G.gmSeen || 0) < 15000) gmDirty = true; net.send(game.snapshot()); dirty = false; lastSent = now }
@@ -72,8 +79,7 @@ export async function runHost(app, code) {
 
   app.addEventListener('click', e => { const b = e.target.closest('[data-h]'); if (!b || b.disabled) return; const h = b.dataset.h;
     if (h === 'full') { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => { }); return }
-    if (h === 'pinToast') { toast('Game Master PIN: ' + game.G.gmPin); return }
-    if (h === 'pin') { const p = $('pin'); p.textContent = p.textContent === '••••' ? p.dataset.pin : '••••'; return }
+    if (h === 'controls') { save(); const w = window.open(gmURL, 'nh-gm-' + code, 'popup,width=520,height=900'); if (!w) toast('Allow pop-ups for this site to open the host controls.'); return }
     if (h === 'kick') { game.kick(b.dataset.id); return }
     if (h === 'again') { game.resetLobby(); return }
     if (h === 'newgame') { localStorage.removeItem('nh-host'); go({ host: [...Array(4)].map(() => 'ABCDEFGHJKMNPQRSTUVWXYZ'[Math.floor(Math.random() * 23)]).join('') }); return }
@@ -81,7 +87,7 @@ export async function runHost(app, code) {
   app.addEventListener('change', e => { const s = e.target.closest('[data-o]'); if (!s) return; const k = s.dataset.o; game.setOption(k, k === 'years' ? +s.value : s.value) });
   new ResizeObserver(() => paintChart()).observe($('chart'));
   render();
-  setInterval(() => { paintMeta(); const g = G(); if (['tips', 'market', 'review', 'lobby'].includes(g.phase)) { const ph = $('phase'); if (document.activeElement.tagName !== 'SELECT' || !ph.contains(document.activeElement)) ph.innerHTML = phaseHTML() } }, 1000);
+  setInterval(() => { paintMeta(); const g = G(); if (['tips', 'market', 'review', 'lobby'].includes(g.phase)) { const ph = $('phase'); if (document.activeElement.tagName !== 'SELECT' || !ph.contains(document.activeElement)) morph(ph, phaseHTML()) } }, 1000);
   net = await connect(code, onMsg, s => { status = s; paintMeta() });
   setInterval(send, 300); send();
 }

@@ -22,16 +22,23 @@ function landing() {
         <label class="field">Your name<input id="name" maxlength="14" autocomplete="nickname" value="${esc(name)}" required></label>
         <div class="btns"><button class="go big" style="width:100%">Join</button></div></form>
       ${code ? '' : `<section class="panel"><h2>Host on the big screen</h2><p class="note">Open this on the laptop connected to the TV and share that screen in Zoom. Players join with the code it shows.</p><div class="btns"><button class="sun big" id="hostBtn" type="button">Host a new game</button></div>${resumeHTML()}</section>`}
-    </div>${code ? '' : `<form class="panel" id="gmForm" style="margin-top:16px"><h2>Game Master remote</h2><p class="note">For the host's phone. Pull the levers: the central bank, City Hall, breaking news and flash sales. The PIN is on the host screen in the lobby.</p><div class="opts"><label class="field">Game code<input class="codein" id="gmcode" maxlength="4" autocomplete="off" autocapitalize="characters" required></label><label class="field">PIN<input class="codein" id="gmpin" maxlength="4" inputmode="numeric" autocomplete="off" required></label></div><div class="btns"><button class="go big" style="width:100%">Open the remote</button></div></form>`}</main>`;
+    </div>${code ? '' : `<form class="panel" id="gmForm" style="margin-top:16px"><h2>Host controls</h2><p class="note">For the host. Start the game, pause it and pull the levers: the central bank, City Hall, breaking news and flash sales. Easiest: press <b>Host controls</b> on the big screen. To use your phone, scan the QR code in that window, or enter the code and PIN shown there.</p><div class="opts"><label class="field">Game code<input class="codein" id="gmcode" maxlength="4" autocomplete="off" autocapitalize="characters" required></label><label class="field">PIN<input class="codein" id="gmpin" maxlength="4" inputmode="numeric" autocomplete="off" required></label></div><div class="btns"><button class="go big" style="width:100%">Open the remote</button></div></form>`}</main>`;
   document.getElementById(code ? 'name' : 'code').focus();
   document.getElementById('joinForm').addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('code').value.toUpperCase().replace(/[^A-Z]/g, ''), n = document.getElementById('name').value.trim(); if (c.length !== 4 || !n) return; localStorage.setItem('nh-name', n); go({ play: c }) });
   const gf = document.getElementById('gmForm'); if (gf) gf.addEventListener('submit', e => { e.preventDefault(); const c = document.getElementById('gmcode').value.toUpperCase().replace(/[^A-Z]/g, ''), pn = document.getElementById('gmpin').value.trim(); if (c.length !== 4 || !pn) return; sessionStorage.setItem('nh-gm-pin', pn); go({ gm: c }) });
   const hb = document.getElementById('hostBtn'); if (hb) hb.addEventListener('click', () => go({ host: newCode() }));
   const rb = document.getElementById('resumeBtn'); if (rb) rb.addEventListener('click', () => go({ host: rb.dataset.code }));
 }
+// The host controls PIN, in order: a phone QR link (#pin=...), this browser hosting the game, a PIN typed in, the URL.
+function gmPin(code) {
+  const h = new URLSearchParams(location.hash.slice(1)).get('pin');
+  if (h) { sessionStorage.setItem('nh-gm-pin', h); history.replaceState(null, '', location.pathname + location.search); return h }
+  try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.code === code && s.G.gmPin) return s.G.gmPin } catch (e) { }
+  return sessionStorage.getItem('nh-gm-pin') || q.get('pin') || '';
+}
 function resumeHTML() { try { const s = JSON.parse(localStorage.getItem('nh-host') || 'null'); if (s && s.G && s.G.phase !== 'over' && Date.now() - s.at < 6 * 3600e3) return `<p class="note" style="margin-top:12px">You have a game in progress.</p><button id="resumeBtn" data-code="${esc(s.G.code)}" type="button">Resume game ${esc(s.G.code)}</button>` } catch (e) { } return '' }
 
 if (q.get('host')) import('./host.js').then(m => m.runHost(app, q.get('host').toUpperCase()));
-else if (q.get('gm')) import('./gm.js').then(m => m.runGM(app, q.get('gm').toUpperCase(), q.get('pin') || sessionStorage.getItem('nh-gm-pin') || ''));
+else if (q.get('gm')) import('./gm.js').then(m => m.runGM(app, q.get('gm').toUpperCase(), gmPin(q.get('gm').toUpperCase())));
 else if (q.get('play')) import('./player.js').then(m => m.runPlayer(app, q.get('play').toUpperCase(), q.get('name') || localStorage.getItem('nh-name') || ''));
 else landing();

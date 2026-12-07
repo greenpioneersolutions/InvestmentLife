@@ -177,3 +177,9 @@ button.big{min-height:56px;font-size:18px;padding:0 22px}
 .god div{background:var(--bg);border-radius:10px;padding:8px 10px}
 .god small{color:var(--mut)}
 .danger{background:#141a22;color:#fff;border-color:#141a22}
+/* lobby: how to play on the big screen while people join */
+.howto{margin:0;padding-left:22px;font-size:clamp(14px,1.15vw,18px);line-height:1.45;overflow:auto;max-height:100%}
+.howto li{margin-bottom:6px}
+/* host controls: QR code for moving the controls to a phone */
+.gmsec .qr svg{width:100%;height:auto;display:block}
+.gmsec details summary{list-style-position:inside}

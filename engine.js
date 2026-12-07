@@ -32,6 +32,8 @@ const shuf = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j
 const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v) };
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
+const cleanName = n => String(n || '').trim().slice(0, 14);
+export const howTo = () => [`Everyone starts with ${money(RULES.START)} and saves ${money(RULES.RAISE)} a year.`, 'Each year you get secret tips, then a timed deal market. First come, first served.', 'Businesses earn sales minus costs every quarter. In a slump sales fall but costs stay.', 'Crowded districts split their customers. Spread out and buy when others are scared.', 'Richest after the last year wins.'];
 export const pc = n => (n >= 0 ? '+' : '') + Math.round(n) + '%';
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -69,7 +71,7 @@ const nid = () => (++uid).toString(36) + Math.random().toString(36).slice(2, 5);
 export class Game {
   constructor(code, onChange) {
     this.onChange = onChange;
-    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', bots: 'fill', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, startCash: 20000, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
+    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, startCash: 20000, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
     this.timer = setInterval(() => this.tick(), 1000);
   }
   restore(G) { this.G = G; this.changed() }
@@ -84,17 +86,23 @@ export class Game {
   // ---- players ----
   hello(id, name) {
     const G = this.G; let p = G.players.find(x => x.id === id);
-    if (p) { const wasOff = !this.online(p); p.seen = Date.now(); if (name && name !== p.name && G.phase === 'lobby') p.name = name; if (wasOff) { this.log(p, 'is back.'); this.changed() } return p }
+    // Phones re-send their name every few seconds. Only treat it as a rename when it differs from the name
+    // this player asked for, and keep names unique, so two "Jason"s don't flip back to the same name.
+    if (p) { const wasOff = !this.online(p); p.seen = Date.now(); const want = cleanName(name);
+      if (want && want !== (p.asked ?? p.name) && G.phase === 'lobby') { p.asked = want; p.name = this.uniqueName(want, p.id); this.changed() }
+      if (wasOff) { this.log(p, 'is back.'); this.changed() } return p }
     if (!name || (G.kicked || []).includes(id)) return null;
     if (this.humans.length >= 14) return null;
     const used = new Set(G.players.map(x => x.color));
-    let nm = name.trim().slice(0, 14) || 'Player'; while (G.players.some(x => x.name.toLowerCase() === nm.toLowerCase())) nm = nm.slice(0, 12) + ri(2, 9);
-    p = this.mk({ id, name: nm, color: COLORS.find(c => !used.has(c)) || pick(COLORS), bot: false, tag: '' });
+    const asked = cleanName(name) || 'Player';
+    p = this.mk({ id, name: this.uniqueName(asked, id), asked, color: COLORS.find(c => !used.has(c)) || pick(COLORS), bot: false, tag: '' });
     G.players.push(p);
     if (G.phase !== 'lobby' && G.phase !== 'over') { this.rescale(); p.tips = [this.makeTip(), this.makeTip()]; p.known = [...p.tips]; this.log(p, 'joined late with ' + money(p.cash) + '.') } else this.log(p, 'joined the game.');
     this.changed(); return p
   }
-  resetLobby() { const G = this.G, keep = this.humans.map(p => ({ id: p.id, name: p.name, color: p.color, seen: p.seen }));
+  uniqueName(want, id) { const taken = n => this.G.players.some(x => x.id !== id && x.name.toLowerCase() === n.toLowerCase());
+    let nm = want, i = 2; while (taken(nm)) nm = want.slice(0, 11) + ' ' + i++; return nm }
+  resetLobby() { const G = this.G, keep = this.humans.map(p => ({ id: p.id, name: p.name, asked: p.asked, color: p.color, seen: p.seen }));
     Object.assign(G, { phase: 'lobby', deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, year: 0, left: 0, q: 0, paused: false, news: 'New game! Same players. The host can start when ready.', swan: false, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], rate: 0, frozen: {}, permits: {}, double: null, newsTag: 'NEWS' });
     G.players = keep.map(k => this.mk({ ...k, bot: false, tag: '' })); this.rescale(); this.changed() }
   kick(id) { const G = this.G; G.kicked = [...(G.kicked || []), id]; G.players = G.players.filter(p => p.id !== id || p.bot); this.changed() }
@@ -238,7 +246,9 @@ export class Game {
       case 'windfall': { if (!live) return fail('Windfalls happen during the game'); const p = ranked(G).at(-1); p.cash += 6000; this.note(p, 'A distant aunt left you $6,000!'); this.headline(`${p.name} inherits $6,000 from a distant aunt. Never count them out!`, 'LUCKY BREAK'); return done(`Windfall to ${p.name}`) }
       case 'double': { if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); G.double = a.s; this.headline(`Double payday in ${x.d}! Every business there pays twice next quarter.`, 'CITY HALL'); return done('Double payday in ' + x.d) }
       case 'dial': { const d = DIALS[a.k]; if (!d) return fail('Unknown setting'); G[a.k] = +a.v; const label = (d.o.find(o => o[0] === +a.v) || [0, a.v])[1]; if (live) this.headline(`${d.n} changed to ${label}.`, 'GAME MASTER'); else this.changed(); return done(`${d.n}: ${label}`) }
-      case 'start': if (G.phase !== 'lobby') return fail('Already started'); this.start(); return done('Game started');
+      case 'start': if (G.phase !== 'lobby') return fail('Already started'); if (!this.humans.length) return fail('Wait for at least one player'); this.start(); return done('Game started');
+      case 'opt': { if (G.phase !== 'lobby') return fail('Change the setup in the lobby'); const ok = { pace: Object.keys(PACES), bots: ['0', '1', '2', '3', '4', '5', 'fill'], years: ['3', '4', '5'] };
+        if (!ok[a.k] || !ok[a.k].includes(String(a.v))) return fail('Unknown setting'); this.setOption(a.k, a.k === 'years' ? +a.v : String(a.v)); return done('Setup updated') }
     }
     return fail('Unknown action') }
   gmView() { const G = this.G, upcoming = G.phase === 'tips' || G.phase === 'market' ? (G._qs || []) : G.phase === 'year' ? (G._qs || []).slice(G.q) : [];

@@ -1,6 +1,8 @@
 import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
-import { connect } from './net.js';
+import { connect, mode } from './net.js';
 import { toast, localNote } from './app.js';
+import { morph } from './dom.js';
+import qrcode from './vendor/qrcode.mjs';
 
 export async function runGM(app, code, pin) {
   const id = 'gm-' + Math.random().toString(36).slice(2, 8);
@@ -10,6 +12,18 @@ export async function runGM(app, code, pin) {
   const act = a => net.send({ t: 'gmAct', id, pin, a });
   const clock = () => { if (!S || !['tips', 'market', 'review'].includes(S.phase) || S.paused) return ''; const l = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)); return `${Math.floor(l / 60)}:${String(l % 60).padStart(2, '0')}` };
   const biz = IND.filter(x => x.cap < 99);
+  // A QR code that opens these same controls on a phone, already signed in. This page is never on the shared screen.
+  const phoneURL = (() => { const u = new URL(location.href); u.search = '?gm=' + code + (mode() === 'local' && new URLSearchParams(location.search).has('local') ? '&local' : ''); u.hash = 'pin=' + pin; return u.toString() })();
+  const phoneQR = (() => { const q = qrcode(0, 'M'); q.addData(phoneURL); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }) })();
+  const PACE_N = { quick: 'Quick · 20 min', normal: 'Normal · 30 min', relaxed: 'Relaxed · 40 min' };
+  const opt = (k, v, label) => `<button class="${String(S[k]) === String(v) ? 'on' : ''}" data-g="opt" data-k="${k}" data-v="${v}">${label}</button>`;
+  function setupHTML() { const hs = S.players.filter(p => !p.bot), fill = Math.min(5, Math.max(0, 6 - hs.length)), nb = S.bots === 'fill' ? fill : +S.bots;
+    return `<p class="note">${hs.length ? `${hs.length} player${hs.length === 1 ? '' : 's'} in the lobby: ${hs.map(p => `<b style="color:${p.color}">${esc(p.name)}</b>`).join(', ')}` : 'Waiting for the first player to join.'}</p>
+      <p class="note" style="margin:10px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k])).join('')}</div>
+      <p class="note" style="margin:10px 0 0;font-weight:600">Computer players</p><div class="seg">${[0, 1, 2, 3, 4, 5].map(n => opt('bots', n, n ? n : 'None')).join('')}${opt('bots', 'fill', 'Fill to 6')}</div>
+      <p class="note" style="margin:4px 0 0">${nb ? `${nb} computer player${nb > 1 ? 's' : ''} will join when you start.` : 'No computer players.'}</p>
+      <p class="note" style="margin:10px 0 0;font-weight:600">Years</p><div class="seg">${[3, 4, 5].map(n => opt('years', n, n)).join('')}</div>
+      <div class="seg" style="margin-top:12px"><button class="sun" data-g="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
 
   function render() { if (!S) return; const body = $('gbody'); if (body.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
     const live = S.phase !== 'lobby' && S.phase !== 'over', mk = S.phase === 'market', r = ranked(S), lead = r[0], last = r.at(-1);
@@ -17,8 +31,8 @@ export async function runGM(app, code, pin) {
     const nextLabel = { tips: 'Open the market', market: 'Close the market', year: 'Skip to results', review: 'Start next year' }[S.phase];
     const dis = live ? '' : 'disabled';
     const x = BY[sel];
-    body.innerHTML = `
-    <section class="gmsec" style="--c:#3b6cf6"><h2>Game flow</h2>${S.phase === 'lobby' ? `<p class="note">${S.players.filter(p => !p.bot).length} players in the lobby. Set the dials below, then start.</p><div class="seg"><button class="sun" data-g="start">Start the game</button></div>` : S.phase === 'over' ? '<p class="note">Game over. Use the big screen to play again.</p>' : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>`}</section>
+    morph(body, `
+    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? '<p class="note">Game over. Use the big screen to play again.</p>' : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>`}</section>
 
     <section class="gmsec" style="--c:#1fa35b"><h2>Central Bank</h2><p class="note">Easy money lifts prices and growth, real estate and tech most. Tight money raises running costs and cools the city.</p><div class="seg">${[-2, -1, 0, 1, 2].map(v => `<button class="${S.rate === v ? 'on' : ''}" data-g="rate" data-v="${v}">${STANCES[v].replace(' money', '')}</button>`).join('')}</div></section>
 
@@ -40,7 +54,9 @@ export async function runGM(app, code, pin) {
     <section class="gmsec" style="--c:#141a22"><h2>God view</h2><p class="note">Only you see this.</p>
       <p style="font-weight:600;margin:10px 0 0">Coming up this year</p><div class="god">${V && V.upcoming.length ? V.upcoming.map(u => `<div><b>Q${u.q}:</b> ${esc(u.t)}<br><small>${Object.entries(u.e).map(([k, v]) => `${BY[k].d} ${v > 0 ? '+' : ''}${v}%`).join(' · ') || 'No big moves'}</small></div>`).join('') : '<div class="note">Nothing scheduled right now.</div>'}</div>
       <p style="font-weight:600;margin:12px 0 0">Everyone's secret tips</p><div class="god">${V ? V.tips.map(p => `<div><b style="color:${p.color}">${esc(p.name)}</b><br><small>${p.known.map(esc).join('<br>') || 'No tips yet'}</small></div>`).join('') : ''}</div>
-      <p style="font-weight:600;margin:12px 0 0">Standings</p><div class="god">${r.map((p, i) => `<div><b>${i + 1}. ${esc(p.name)}</b>${p.bot ? ' <small>cpu</small>' : ''} · ${money(val(S, p))} <small>· cash ${money(p.cash)} · ${p.opps.map(o => BY[o.s].d).join(', ') || 'owns nothing'}</small></div>`).join('')}</div></section>` }
+      <p style="font-weight:600;margin:12px 0 0">Standings</p><div class="god">${r.map((p, i) => `<div><b>${i + 1}. ${esc(p.name)}</b>${p.bot ? ' <small>cpu</small>' : ''} · ${money(val(S, p))} <small>· cash ${money(p.cash)} · ${p.opps.map(o => BY[o.s].d).join(', ') || 'owns nothing'}</small></div>`).join('')}</div></section>
+
+    <section class="gmsec" style="--c:#20c997"><details><summary style="font:700 16px Sora,sans-serif;cursor:pointer">Use these controls on your phone</summary><p class="note">Scan this with your phone camera. It opens these controls already signed in. Keep this window off the shared screen.</p><div class="qr" style="max-width:220px;background:#fff;padding:8px;border-radius:12px">${phoneQR}</div><p class="note">Or on your phone: open the site, go to Host controls, and enter game <b>${esc(code)}</b> with PIN <b>${esc(pin)}</b>.</p></details></section>`) }
 
   app.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; const g = b.dataset.g;
     if (g === 'sel') { sel = b.dataset.s; render(); return }
@@ -50,10 +66,16 @@ export async function runGM(app, code, pin) {
     act(a) });
   app.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; if (s.dataset.sel === 'ev') ev = s.value; else flashS = s.value; s.blur() });
   setInterval(() => { const t = $('gtime'); if (t) t.textContent = clock() }, 250);
+  if (!pin) { bad = true; askPin(''); return }
   net = await connect(code, m => { if (!m || bad) return;
     if (m.t === 'state' && m.code === code) { S = m; deadline = Date.now() + m.left * 1000; render() }
     else if (m.t === 'gm' && m.code === code) { V = m; render() }
-    else if (m.t === 'gmAck' && m.to === id) { if (m.bad) { bad = true; $('gbody').innerHTML = `<div class="wait"><p class="huge">Wrong PIN</p><p>Check the PIN on the host screen lobby.</p><button onclick="location.href=location.pathname">Back</button></div>`; return } toast((m.ok ? '✓ ' : '✕ ') + m.t2) } });
+    else if (m.t === 'gmAck' && m.to === id) { if (m.bad) { bad = true; askPin(pin ? 'That PIN is not right for this game.' : ''); return } toast((m.ok ? '✓ ' : '✕ ') + m.t2) } });
+  function askPin(msg) {
+    $('gsub').textContent = 'Enter the PIN';
+    $('gbody').innerHTML = `<form class="panel" id="pinForm" style="margin:16px"><h2>Host controls PIN</h2>${msg ? `<p class="note down">${esc(msg)}</p>` : ''}<p class="note">On the laptop running the big screen, press <b>Host controls</b>. The PIN is at the bottom of that window, under "Use these controls on your phone".</p><label class="field">PIN<input class="codein" id="pinIn" maxlength="4" inputmode="numeric" autocomplete="off" required></label><div class="btns"><button class="go big" style="width:100%">Open the controls</button></div></form>`;
+    $('pinIn').focus();
+    $('pinForm').addEventListener('submit', e => { e.preventDefault(); const v = $('pinIn').value.trim(); if (!v) return; sessionStorage.setItem('nh-gm-pin', v); location.hash = ''; location.reload() }) }
   const hello = () => net.send({ t: 'gmHello', id, pin });
   hello(); setInterval(hello, 4000);
 }

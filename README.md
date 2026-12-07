@@ -1,6 +1,6 @@
 # Investment Life · Neo Harbor
 
-A party game for 2 to 14 players. A laptop runs the game on the big screen and everyone plays on their phone. Computer players fill empty seats. It takes about 30 minutes.
+A party game for 2 to 14 players. A laptop runs the game on the big screen and everyone plays on their phone. You can add up to 5 computer players (none by default). It takes about 30 minutes.
 
 No build step. It's plain HTML, CSS and JavaScript modules plus two vendored libraries:
 - `vendor/supabase.js` (Supabase JS v2, used for realtime)
@@ -27,9 +27,9 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 ## Running a game
 
 1. On the TV laptop, open the site and click **Host a new game**.
-2. Share that screen in Zoom.
+2. Share **only that browser window** in Zoom (not your whole screen), so the host controls stay private.
 3. Players scan the QR code or go to the site and type the 4-letter code.
-4. In the lobby, pick the pace (20, 30 or 40 minutes) and the number of computer players, then press Start.
+4. In the lobby, pick the pace (20, 30 or 40 minutes), the number of computer players (default: none) and the number of years, then press Start. You can also do this from the host controls.
 5. Each year runs automatically:
    - tips and trades (timed);
    - deal market (timed);
@@ -38,12 +38,15 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 
    The timer skips ahead when every player taps "I'm done". The host can also Pause or push the game forward.
 
-## Game Master remote (for the host's phone)
+## Host controls (Game Master)
 
-The lobby on the big screen shows a 4-digit PIN behind a Show button. During the game, the Remote PIN button flashes it for a few seconds.
+Press **Host controls** at the top right of the big screen. The controls open in their own window, already signed in. Keep that window off the shared screen.
 
-On your phone, open the site, go to Game Master and enter the game code and PIN. Each move shows on the big screen as breaking news. From the remote you can:
+To use your phone instead, open "Use these controls on your phone" at the bottom of the controls window and scan the QR code. Or open the site on your phone, go to Host controls, and enter the game code and the PIN shown there. The PIN never appears on the big screen.
 
+Each move shows on the big screen as breaking news. From the controls you can:
+
+- **Setup (lobby):** pace, computer players, years, and start the game.
 - **Game flow:** pause, resume, skip to the next phase or add 15 seconds.
 - **Central Bank:** set the stance from very tight to very easy. Easy money lifts prices and growth, most of all in real estate, tech and crypto, and lowers running costs. Tight money does the reverse.
 - **City Hall** (pick a district):
@@ -64,8 +67,8 @@ On your phone, open the site, go to Game Master and enter the game code and PIN.
 Leave `config.js` empty, or add `&local` to the URL. Tabs in one browser then talk to each other over BroadcastChannel.
 
 Serve the folder with `python3 -m http.server`, then open:
-- `/?gm=TEST&local&pin=1234` (use the PIN from the host lobby)
 - `/?host=TEST&local`
+- `/?gm=TEST&local` (in the same browser as the host, it signs in by itself)
 - `/?play=TEST&local&pid=a&name=Ann`
 - `/?play=TEST&local&pid=b&name=Ben` and so on.
 
@@ -76,7 +79,8 @@ Serve the folder with `python3 -m http.server`, then open:
 - `engine.js`: the economy, the bots and the game rules. Shared by host and phones.
 - `host.js`: big screen view.
 - `player.js`: phone view.
-- `gm.js`: Game Master remote.
+- `gm.js`: host controls (Game Master).
+- `dom.js`: updates the screen in place, so redraws don't flash or reset what you're reading.
 - `mapview.js`: the Neo Harbor map.
 - `net.js`: realtime transport.
 - `app.js`: landing page and routing.
