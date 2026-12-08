@@ -1,4 +1,46 @@
-# Investment Life · Neo Harbor
+# Team Games
+
+Party games for the team. One screen everyone can see (a laptop on the TV, or a window shared in Zoom) runs the game, and everyone plays on their phone.
+
+Live at the site root: a shelf of games, and one **Join a game** box that takes any game's 4-letter code and sends the phone to the right game.
+
+| Game | Players | What it is |
+|---|---|---|
+| [Investment Life](games/investment-life/) | 2 to 20 | Buy businesses in Neo Harbor and grow the most money (details below) |
+| [Runway](games/runway/) | 3 to 12 | Startup money race with pitches, a Board vote and a hidden Short Seller |
+| [Merge Conflict](games/merge-conflict/) | 4 to 12 | One-word clues, two teams, a secret key on the Spymasters' phones |
+| [Insider Threat](games/insider-threat/) | 5 to 10 | Social deduction: find who is quietly revoking prod access |
+| [Defuse the Deploy](games/defuse-the-deploy/) | 2 to 8 | One phone sees the console, everyone else has the runbook |
+| [Cipher Standup](games/cipher-standup/) | 4 to 10 | Send secret codes to your team while the other team intercepts |
+| [In Sync](games/in-sync/) | 2 to 8 | Play numbers low to high with no talking |
+| [Hot Take Dial](games/hot-take-dial/) | 2 to 12 | Guess where a clue lands on a spectrum |
+| [The Outage](games/the-outage/) | 2 to 12 | Co-op escape puzzle; the clues are split across everyone's phones |
+| [Ship It](games/ship-it/) | 4 to 12 | Build a product wall, review the other squad's, catch the Saboteur |
+
+Each game folder also has `demo.html`, the original single-player prototype, kept as a solo practice mode.
+
+## Hosting a game
+
+1. On the laptop everyone can see, open the site, pick a game and press **Host a new game**.
+2. Players scan the QR code, or open the site and type the code into **Join a game**.
+3. Press **Start**. The top bar has Pause (or press P), +30s and the **Host menu** (skip a timer, restart, back to the lobby, remove a player whose phone died, and the host PIN).
+4. Refresh the big screen any time; the game comes back. To move it to another computer, open the same game there with the code, enter the host PIN and press **Move it here**.
+
+## How it's built
+
+No build step: static HTML, CSS and JavaScript modules on GitHub Pages, plus Supabase.
+
+- `index.html` + `hub/`: the hub. `games/registry.js`: the shelf.
+- `shared/`: the **party kit** every game except Investment Life runs on. The big screen runs the rules; phones send actions. Everything travels on a Supabase Realtime channel (`tg-CODE`); each phone's secrets (role, cards, key) and actions are sealed with a key only that phone and the big screen share, so nobody can peek with dev tools.
+- Saves: the big screen saves to localStorage every second and to the same Supabase `games` table Investment Life uses (locked behind the host PIN) every few seconds.
+- `docs/game-kit.md`: how to write a game. `npm test` plays every game's rules headlessly (`games/*/sim.mjs`).
+- Local testing without Supabase: serve the folder (`python3 -m http.server`) and add `&local` to URLs, e.g. `/games/in-sync/?host=TEST&local` and `/games/in-sync/?play=TEST&local&pid=a&name=Ann` in other tabs.
+
+Investment Life predates the kit and still runs from the root files (`app.js`, `engine.js`, `host.js`, …) through `games/investment-life/index.html`. Old links (`/?host=`, `/?play=`, `/?gm=`, `/?join=`) redirect there.
+
+---
+
+## Investment Life · Neo Harbor
 
 A party game for 2 to 20 players. A laptop runs the game on the big screen and everyone plays on their phone. You can add up to 5 computer players (none by default). It takes about 30 minutes.
 
