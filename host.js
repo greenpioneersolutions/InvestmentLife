@@ -41,7 +41,7 @@ export async function runHost(app, code) {
     else toast('Game restored. Picking up where it left off.') }
   // Moved here from a finished game with "New game code": keep the PIN and the setup, and the players follow on their own.
   const ownPin = local ? local.G.gmPin : carry ? carry.pin : null;   // null: this screen doesn't know the PIN yet
-  if (carry && !game.G.players.length) { Object.assign(game.G, { gmPin: carry.pin, pace: carry.pace, bots: carry.bots, years: carry.years, news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') }
+  if (carry && !game.G.players.length) { Object.assign(game.G, { gmPin: carry.pin, pace: carry.pace, times: carry.times || {}, bots: carry.bots, years: carry.years, news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') }
 
   function askPin(msg) {
     app.innerHTML = `<main class="land"><form class="panel" id="hpin" style="max-width:460px;margin:40px auto"><h2>Resume game ${esc(code)}</h2>
@@ -133,7 +133,7 @@ export async function runHost(app, code) {
     paintPop(); if (g.next && !moving) moveTo(g.next) }
   // Tell every phone and the host controls where the new game is, give that a moment to reach them, then follow.
   function moveTo(next) { moving = true; toast('Starting game ' + next + '. Everyone will move over.');
-    try { localStorage.setItem('nh-carry', JSON.stringify({ to: next, at: Date.now(), pin: G().gmPin, pace: G().pace, bots: G().bots, years: G().years })) } catch (e) { }
+    try { localStorage.setItem('nh-carry', JSON.stringify({ to: next, at: Date.now(), pin: G().gmPin, pace: G().pace, times: G().times || {}, bots: G().bots, years: G().years })) } catch (e) { }
     const nudge = setInterval(() => { dirty = true }, 300);
     setTimeout(() => { clearInterval(nudge); localStorage.removeItem('nh-host'); go({ host: next }) }, 2000) }
 

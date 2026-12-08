@@ -1,4 +1,4 @@
-import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
+import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, TIMER_LIMITS, clock as fmt, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
 import { connect, mode } from './net.js';
 import { toast, localNote, go } from './app.js';
 import { morph } from './dom.js';
@@ -20,15 +20,20 @@ export async function runGM(app, code, pin) {
   // Game length. During the game it can't go below the current year. At Game over, bonus years bring everyone back.
   function yearsHTML() { const lo = S.phase === 'lobby' ? RULES.MIN_YEARS : Math.max(RULES.MIN_YEARS, S.year), hi = RULES.MAX_YEARS, y = S.years;
     return `<div class="seg ystep"><button data-g="opt" data-k="years" data-v="${y - 1}" ${y <= lo ? 'disabled' : ''} aria-label="One year less">−</button><b>${y} year${y === 1 ? '' : 's'}</b><button data-g="opt" data-k="years" data-v="${y + 1}" ${y >= hi ? 'disabled' : ''} aria-label="One year more">+</button></div>` }
+  // Round lengths. Each one is the most a round can take: it still ends early once everyone taps I'm done.
+  function timersHTML() { const T = S.times || {}, row = (k, label) => { const [lo, hi, st] = TIMER_LIMITS[k], v = T[k] || 0;
+      return `<div class="trow"><span>${label}</span><div class="seg ystep"><button data-g="timer" data-k="${k}" data-v="${v - st}" ${v - st < lo ? 'disabled' : ''} aria-label="Shorter">−</button><b>${fmt(v)}</b><button data-g="timer" data-k="${k}" data-v="${v + st}" ${v + st > hi ? 'disabled' : ''} aria-label="Longer">+</button></div></div>` };
+    return `<p class="note" style="margin:12px 0 0;font-weight:600">Round timers${S.custom ? ' · custom' : ''}</p>${row('tips', 'Tips and trades')}${row('market', 'Deal market')}${row('review', 'Results')}
+      <p class="note" style="margin:4px 0 0">The most each round can take. A round still ends early once everyone taps "I'm done".${S.phase !== 'lobby' ? ' Changes start with the next round.' : ''} Picking a pace resets these.</p>` }
   function flowExtras() { const lastYr = S.year >= S.years;
     return `<p class="note" style="margin:14px 0 0;font-weight:600">Game length · year ${S.year} of ${S.years}</p>${yearsHTML()}<p class="note" style="margin:4px 0 0">${lastYr ? (S.phase === 'review' ? 'The game ends after these results. Press + to keep going.' : 'This is the final year. Press + to keep going.') : `${S.years - S.year} more year${S.years - S.year === 1 ? '' : 's'} after this one. Up to ${RULES.MAX_YEARS} in all.`}</p>
-      <p class="note" style="margin:12px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k].split(' · ')[0])).join('')}</div><p class="note" style="margin:4px 0 0">A new pace starts with the next timer.</p>` }
+      <p class="note" style="margin:12px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k].split(' · ')[0])).join('')}</div><p class="note" style="margin:4px 0 0">A new pace starts with the next timer.</p>${timersHTML()}` }
   function overHTML() { const more = n => `<button data-g="more" data-v="${n}" ${S.years + n > RULES.MAX_YEARS ? 'disabled' : ''}>+${n} year${n > 1 ? 's' : ''}</button>`;
     return `<p class="note">Game over. Start another round and everyone on their phones comes along on their own.</p><div class="seg"><button class="sun" data-g="again">Play again with the same players</button><button data-g="newcode">New game code</button></div><p class="note" style="margin-top:6px">Same players keeps this code. New game code moves the big screen, these controls and every phone to a fresh code.</p>
       <p class="note" style="margin:14px 0 0;font-weight:600">Or keep this game going</p><p class="note" style="margin:2px 0 0">Everyone keeps their money and businesses and plays on from year ${S.year + 1}.</p><div class="seg">${more(1)}${more(2)}${more(3)}</div>` }
   function setupHTML() { const hs = S.players.filter(p => !p.bot), fill = Math.min(5, Math.max(0, 6 - hs.length)), nb = S.bots === 'fill' ? fill : +S.bots;
     return `<p class="note">${hs.length ? `${hs.length} player${hs.length === 1 ? '' : 's'} in the lobby: ${hs.map(p => `<b style="color:${p.color}">${esc(p.name)}</b>`).join(', ')}` : 'Waiting for the first player to join.'}</p>
-      <p class="note" style="margin:10px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k])).join('')}</div>
+      <p class="note" style="margin:10px 0 0;font-weight:600">Pace</p><div class="seg">${['quick', 'normal', 'relaxed'].map(k => opt('pace', k, PACE_N[k])).join('')}</div>${timersHTML()}
       <p class="note" style="margin:10px 0 0;font-weight:600">Computer players</p><div class="seg">${[0, 1, 2, 3, 4, 5].map(n => opt('bots', n, n ? n : 'None')).join('')}${opt('bots', 'fill', 'Fill to 6')}</div>
       <p class="note" style="margin:4px 0 0">${nb ? `${nb} computer player${nb > 1 ? 's' : ''} will join when you start.` : 'No computer players.'}</p>
       <p class="note" style="margin:10px 0 0;font-weight:600">Years</p>${yearsHTML()}<p class="note" style="margin:4px 0 0">You can add or remove years during the game too.</p>
@@ -74,7 +79,7 @@ export async function runGM(app, code, pin) {
     const dis = live ? '' : 'disabled';
     const x = BY[sel];
     morph(body, `${S.phase !== 'lobby' ? playersHTML() : ''}
-    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? overHTML() : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button><button data-g="time" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>+15 seconds</button></div>${flowExtras()}`}</section>
+    <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? overHTML() : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button></div><div class="seg">${[[15, '+15s'], [30, '+30s'], [60, '+1 min']].map(([v, l]) => `<button data-g="time" data-v="${v}" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>${l}</button>`).join('')}</div>${flowExtras()}`}</section>
 
     <section class="gmsec" style="--c:#1fa35b"><h2>Central Bank</h2><p class="note">Easy money lifts prices and growth, real estate and tech most. Tight money raises running costs and cools the city.</p><div class="seg">${[-2, -1, 0, 1, 2].map(v => `<button class="${S.rate === v ? 'on' : ''}" data-g="rate" data-v="${v}">${STANCES[v].replace(' money', '')}</button>`).join('')}</div></section>
 

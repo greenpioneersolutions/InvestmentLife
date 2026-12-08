@@ -172,6 +172,9 @@ button.big{min-height:56px;font-size:18px;padding:0 22px}
 .seg.ystep{grid-template-columns:56px 1fr 56px;max-width:300px;align-items:center}
 .seg.ystep b{text-align:center;font:800 20px Sora,sans-serif}
 .seg.ystep button{font-size:22px;font-weight:800}
+.trow{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.trow>span{font-size:14px;font-weight:600}
+.trow .seg.ystep{margin-top:0;width:220px}
 .dchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .dchips button{min-height:36px;font-size:13px;border-radius:99px;padding:0 10px;border-color:var(--c)}
 .dchips button.on{background:var(--c);color:#0a1d22;font-weight:800}

@@ -48,6 +48,7 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 - **Bidding:** the first buyer holds a business, but anyone can outbid them by $1,000 (or with all their remaining cash) until the market closes. The outbid player gets their money back. Bids can't be taken back. A bid in the last 15 seconds holds the clock at 15 so others can answer.
 - **Play again:** at Game over, use "Play again with the same players" or "New game code" on the big screen or in Host controls. Phones follow automatically.
 - **Longer or shorter games:** a game runs 2 to 10 years. During the game, Host controls → Game flow has a Game length stepper (it can't go below the current year) and the pace. At Game over, "Keep playing" adds bonus years and everyone carries on with their money and businesses.
+- **Round timers:** in Host controls (lobby or Game flow), set how long Tips and trades, the Deal market and Results last, from 15 seconds up to 10 minutes. Changes start with the next round, and a round still ends early once everyone taps "I'm done". Picking a pace resets them. During a round, +15s, +30s or +1 min adds time to the clock.
 
 ## Host controls (Game Master)
 

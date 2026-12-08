@@ -25,6 +25,8 @@ export const EVENTS = [{ t: 'Oil prices spike', e: { ENRG: 22, TRVL: -18, FOOD: 
 export const SWANS = [{ t: 'BLACK SWAN: A solar flare knocks out satellites', e: { TECH: -32, COIN: -50, ENRG: 14, GOLD: 30 } }, { t: 'BLACK SWAN: A health scare shuts down Skyport', e: { TRVL: -42, FUN: -28, HLTH: 32, TECH: 10, GOLD: 18 } }, { t: 'BLACK SWAN: Robots go mainstream overnight', e: { TECH: 40, ENRG: 10, FOOD: -12, TRVL: -8 } }];
 export const BOTS = [{ name: 'Priya', color: '#e64980', pers: 'hot', tag: 'chases what is booming' }, { name: 'Leo', color: '#868e96', pers: 'safe', tag: 'keeps lots of cash' }, { name: 'Nova', color: '#12b886', pers: 'wild', tag: 'loves big payouts' }, { name: 'Gus', color: '#1c7ed6', pers: 'tipster', tag: 'trusts every tip' }, { name: 'Ines', color: '#7950f2', pers: 'value', tag: 'buys when others sell' }];
 export const COLORS = ['#ffb000', '#ff6b35', '#3bc9db', '#a9e34b', '#f783ac', '#9775fa', '#ff922b', '#51cf66', '#4dabf7', '#ffd43b', '#e599f7', '#63e6be', '#ff8787', '#74c0fc', '#c0eb75', '#ffa8a8'];
+// Round lengths in seconds, by phase. The Game Master can set tips, market and results to anything in TIMER_LIMITS.
+export const TIMER_LIMITS = { tips: [15, 600, 15], market: [15, 600, 15], review: [5, 180, 5] };
 export const PACES = { normal: { tips: 45, market: 60, quarter: 3, review: 25 }, quick: { tips: 30, market: 40, quarter: 2, review: 15 }, relaxed: { tips: 75, market: 90, quarter: 4, review: 40 } };
 
 const rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => a + Math.floor(Math.random() * (b - a + 1)), pick = a => a[Math.floor(Math.random() * a.length)];
@@ -61,6 +63,7 @@ export const SCENARIOS = { boom: { n: 'Boom Times', t: 'BOOM TIMES! Shoppers are
   cryptowinter: { n: 'Crypto Winter', t: 'CRYPTO WINTER! The Data Docks go dark', e: { COIN: -45, TECH: -10, GOLD: 8 } },
   tourism: { n: 'Tourist Season', t: 'TOURIST SEASON! Skyport and the Neon Strip are packed', e: { TRVL: 30, FUN: 20, FOOD: 10 } } };
 export const DIALS = { crowdK: { n: 'Crowding', o: [[.5, 'Gentle'], [.75, 'Normal'], [1.1, 'Harsh']] }, volK: { n: 'Market swings', o: [[.5, 'Calm'], [1, 'Normal'], [1.7, 'Wild']] }, costK: { n: 'Running costs', o: [[.85, 'Low'], [1, 'Normal'], [1.15, 'High']] }, raise: { n: 'Yearly savings', o: [[2500, '$2,500'], [5000, '$5,000'], [8000, '$8,000']] } };
+export const clock = s => s < 60 ? s + 's' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export const ranked = G => [...G.players].sort((a, b) => val(G, b) - val(G, a));
 export const ord = n => n + (['st', 'nd', 'rd'][((n + 90) % 100 - 10) % 10 - 1] || 'th');
 
@@ -71,7 +74,7 @@ const nid = () => (++uid).toString(36) + Math.random().toString(36).slice(2, 5);
 export class Game {
   constructor(code, onChange) {
     this.onChange = onChange;
-    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, startCash: 20000, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
+    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', times: {}, bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, startCash: 20000, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
     this.timer = setInterval(() => this.tick(), 1000);
   }
   restore(G) { this.G = G; this.changed() }
@@ -117,9 +120,11 @@ export class Game {
     const left = n - G.year, more = n > was;
     this.headline(more ? `The game now runs ${n} years. ${left === 1 ? 'One more year' : left + ' more years'} to go after this one!` : !left && G.phase === 'review' ? `That was the final year! Final results are coming up.` : left ? `The game now ends after year ${n}. ${left === 1 ? 'One more year' : left + ' more years'} after this one.` : `This is now the final year! The game ends after year ${n}.`, more ? 'BONUS YEARS' : 'GAME MASTER');
     this.tellAll(more ? `Good news: the game now runs ${n} years.` : `Heads up: the game now ends after year ${n}.`); return { ok: true, t: `Game runs ${n} years` } }
-  setOption(k, v) { if (this.G.phase !== 'lobby') return; this.G[k] = v; this.changed() }
+  setOption(k, v) { if (this.G.phase !== 'lobby') return; this.G[k] = v; if (k === 'pace') this.G.times = {}; this.changed() }
   // How long this market was when it opened. Changing the pace mid-market only affects the next timer.
-  mLen() { return this.G.mLen || PACES[this.G.pace].market }
+  mLen() { return this.G.mLen || this.T('market') }
+  // How long a round lasts: the Game Master's own setting, or the pace's.
+  T(k) { const t = this.G.times; return (t && t[k]) || PACES[this.G.pace][k] }
   rescale() { this.G.scale = clamp(this.G.players.length / 6, .5, 2.6) }
 
   start() {
@@ -156,7 +161,7 @@ export class Game {
     G.deals = this.listings(); G.offers = {}; G.swapsIn = {}; G.pops = null; G.popH = null; G.report = null;
     if (G.year > 1) this.humans.forEach(p => { if (Math.random() < .6) { const o = this.incoming(p); if (o) G.offers[p.id] = o } });
     G.players.filter(p => p.bot).forEach(p => this.botPrune(p));
-    G.phase = 'tips'; G.left = P.tips; G.swan = false;
+    G.phase = 'tips'; G.left = this.T('tips'); G.swan = false;
     G.newsTag = 'NEWS'; G.news = (G.year > 1 ? `Year ${G.year}. Everyone saved ${money(G.raise ?? RULES.RAISE)}. ` : '') + (G.flood.length ? `New listings flood ${G.flood.join(' and ')}. Hot districts get crowded fast.` : G.year === 1 ? 'Read your secret tips on your phone. The deal market opens soon.' : 'A quiet year for new listings. Bargains are rare.');
     this.log(null, `Year ${G.year} begins. ${G.deals.length} businesses are for sale.`); this.changed() }
 
@@ -188,7 +193,7 @@ export class Game {
       if (prev.bot) { (prev.buyAt = prev.buyAt || []).push(this.mLen() - G.left + ri(3, 7)) } else this.note(prev, `${p.name} outbid you on the ${d.n}! It's ${money(amt)} now. Bid again on the Market tab.`) }
     d.owner = null; d.price = amt; d.bids = (d.bids || 0) + 1;
     this.buyDeal(p, d, `outbid ${prev ? prev.name : 'someone'} for the ${d.n}: ${money(amt)}.`);
-    if (G.left < RULES.HOLD) { G.left = RULES.HOLD; this.headline(`Bidding war on the ${d.n}! The clock holds at ${RULES.HOLD} seconds so everyone can answer.`, 'BIDDING WAR') }
+    if (G.left < RULES.HOLD) { G.mLen = this.mLen() + RULES.HOLD - G.left; G.left = RULES.HOLD; this.headline(`Bidding war on the ${d.n}! The clock holds at ${RULES.HOLD} seconds so everyone can answer.`, 'BIDDING WAR') }
     return true }
   // A business still being bid on can't be sold or traded until the market closes.
   bidding(o) { const G = this.G; return !!o && G.phase === 'market' && G.deals.some(d => d.opp === o.id) }
@@ -224,7 +229,7 @@ export class Game {
   checkReady() { const G = this.G; if (G.paused) return; const hs = this.humans.filter(p => this.online(p)); if (hs.length && hs.every(p => p.ready)) { if (G.phase === 'tips') this.openMarket(); else if (G.phase === 'market') this.closeMarket() } }
 
   // ---- phases ----
-  openMarket() { const G = this.G, P = PACES[G.pace]; if (G.phase !== 'tips') return; G.phase = 'market'; G.left = G.mLen = P.market; G.players.forEach(p => p.ready = false);
+  openMarket() { const G = this.G, P = PACES[G.pace]; if (G.phase !== 'tips') return; G.phase = 'market'; G.left = G.mLen = this.T('market'); G.players.forEach(p => p.ready = false);
     G.players.filter(p => p.bot).forEach(p => { const speed = { hot: .25, wild: .35, tipster: .5, value: .7, safe: .75 }[p.pers]; p.buyAt = [0, 1, 2].map(k => Math.round(clamp(P.market * speed * rnd(.4, 1.3) + k * rnd(3, 7), 8, P.market - 2))) });
     G.news = 'The deal market is open. Buy on your phone. Anyone can outbid you until the clock runs out.'; this.log(null, 'The deal market is open.'); this.changed() }
   closeMarket() { const G = this.G; if (G.phase !== 'market') return; for (let r = 0; r < 2; r++) G.players.filter(p => p.bot).forEach(p => { if (r === 0 || Math.random() < .6) this.botBuy(p) });
@@ -234,7 +239,7 @@ export class Game {
     const pops = {}, dbl = G.double; G.players.forEach(p => p.opps.forEach(o => { const pr = Math.round(econ(G, o).profit * (dbl === o.s ? 2 : 1)); p.cash += pr; p.income += pr; p.yearIncome += pr; o.earned += pr; pops[o.id] = pr }));
     G.players.forEach(p => { while (p.cash < 0 && p.opps.length) { const w = [...p.opps].sort((a, b) => econ(G, a).profit - econ(G, b).profit)[0]; const v = value(G, w) * RULES.SELL; p.opps = p.opps.filter(x => x !== w); p.cash += v; this.log(p, `ran out of cash and had to sell the ${w.n}.`); this.note(p, `You ran out of cash. The bank sold your ${w.n} for ${money(v)}.`) } });
     G.double = null; G.pops = pops; G.popH = mv; G.popK = nid(); G.newsTag = 'NEWS'; G.swan = !!(ev && ev.t.startsWith('BLACK')); G.news = `Q${q + 1}: ${ev ? ev.t : 'A quiet quarter. Business as usual.'}`; if (G.swan) this.alert('BLACK SWAN', ev.t.replace('BLACK SWAN: ', ''), { e: ev.e }); this.log(null, `Q${q + 1}: ${ev ? ev.t : 'quiet quarter'}.`); this.changed() }
-  endYear() { const G = this.G; G.phase = 'review'; G.newsTag = 'NEWS'; G.left = PACES[G.pace].review; G.pops = null; G.popH = null; G.swan = false;
+  endYear() { const G = this.G; G.phase = 'review'; G.newsTag = 'NEWS'; G.left = this.T('review'); G.pops = null; G.popH = null; G.swan = false;
     G.report = IND.filter(x => x.s !== 'BOND').map(x => [x.s, (G.H[x.s] / G.startH[x.s] - 1) * 100]).sort((a, b) => b[1] - a[1]);
     G.players.forEach(p => { p.hist.push(val(G, p)); p.lastGain = val(G, p) - p.yearStart; p.opps.forEach(o => { if (!p.best || o.earned > p.best.e) p.best = { e: o.earned, n: o.n } }); p.known = p.known.map(t => ({ ...t, right: this.judge(t) })) });
     IND.forEach(x => { if (x.s !== 'BOND') G.H[x.s] += .22 * (100 - G.H[x.s]) });
@@ -267,7 +272,11 @@ export class Game {
     switch (a.t) {
       case 'pause': this.hostAction('pause'); return done(G.paused ? 'Paused' : 'Resumed');
       case 'next': this.hostAction('next'); return done('Moved to the next phase');
-      case 'time': if (!['tips', 'market', 'review'].includes(G.phase)) return fail('No timer is running'); G.left += 15; this.changed(); return done('Added 15 seconds');
+      case 'time': { if (!['tips', 'market', 'review'].includes(G.phase)) return fail('No timer is running'); const sec = [15, 30, 60].includes(+a.v) ? +a.v : 15, add = Math.min(sec, 900 - G.left); if (add <= 0) return fail('The clock is already at 15 minutes');
+        if (G.phase === 'market') G.mLen = this.mLen() + add; G.left += add; this.changed(); return done(`Added ${sec === 60 ? '1 minute' : sec + ' seconds'}`) }
+      case 'timer': { const lim = TIMER_LIMITS[a.k], v = Math.round(+a.v); if (!lim) return fail('Unknown timer'); if (G.phase === 'over') return fail('The game is over');
+        if (!(v >= lim[0] && v <= lim[1])) return fail(`Pick ${clock(lim[0])} to ${clock(lim[1])}`); G.times = { ...(G.times || {}), [a.k]: v }; this.changed();
+        const n = { tips: 'Tips and trades', market: 'Deal market', review: 'Results' }[a.k]; return done(`${n}: ${clock(v)}${live ? ' from the next round' : ''}`) }
       case 'rate': { const r = clamp(+a.v, -2, 2); if (r === G.rate) return fail('That is already the stance'); const up = r > G.rate; G.rate = r; if (!live) { this.changed(); return done('Bank stance set to ' + STANCES[r]) }
         this.headline(up ? `The Central Bank cuts rates. ${STANCES[r]} now. Borrowing is cheaper and prices rise. Real estate and tech love it.` : `The Central Bank raises rates. ${STANCES[r]} now. Costs go up and the city cools. Thin margins beware.`, 'CENTRAL BANK'); this.tellAll(`Central Bank: ${STANCES[r]}`); return done('Bank stance: ' + STANCES[r]) }
       case 'permits': { if (!x || x.cap >= 99 || !live) return fail('Pick a business district during the game'); if (G.frozen[a.s]) delete G.frozen[a.s]; const n = Math.max(2, Math.round(2 * G.scale));
@@ -291,11 +300,11 @@ export class Game {
       case 'start': if (G.phase !== 'lobby') return fail('Already started'); if (!this.humans.length) return fail('Wait for at least one player'); this.start(); return done('Game started');
       case 'opt': { if (a.k === 'years') { const t = this.setYears(a.v); return t.ok ? done(t.t) : fail(t.t) }
         if (G.phase === 'over') return fail('The game is over');
-        if (a.k === 'pace') { if (!PACES[a.v]) return fail('Unknown pace'); if (G.pace === a.v) return fail('Already that pace'); G.pace = a.v; const n = { quick: 'Quick', normal: 'Normal', relaxed: 'Relaxed' }[a.v];
+        if (a.k === 'pace') { if (!PACES[a.v]) return fail('Unknown pace'); if (G.pace === a.v) return fail('Already that pace'); G.pace = a.v; G.times = {}; const n = { quick: 'Quick', normal: 'Normal', relaxed: 'Relaxed' }[a.v];
           if (live) { this.headline(`The pace is now ${n}. It starts with the next timer.`, 'GAME MASTER'); return done(`Pace: ${n}. The next timer uses it`) } this.changed(); return done('Pace: ' + n) }
         if (G.phase !== 'lobby') return fail('Computer players are set in the lobby'); if (a.k !== 'bots' || !['0', '1', '2', '3', '4', '5', 'fill'].includes(String(a.v))) return fail('Unknown setting'); this.setOption('bots', String(a.v)); return done('Setup updated') }
       case 'more': { const n = clamp(Math.round(+a.v || 1), 1, 5); if (G.phase !== 'over' || !G.final) return fail('Bonus years are added when the game is over. Use Game length during the game'); if (G.next) return fail('Already moving to a new game');
-        if (G.years + n > RULES.MAX_YEARS) return fail(`The game tops out at ${RULES.MAX_YEARS} years`); G.years += n; G.final = null; G.paused = false; G.phase = 'review'; G.left = PACES[G.pace].review;
+        if (G.years + n > RULES.MAX_YEARS) return fail(`The game tops out at ${RULES.MAX_YEARS} years`); G.years += n; G.final = null; G.paused = false; G.phase = 'review'; G.left = this.T('review');
         this.headline(`The game isn't over! ${n === 1 ? 'One bonus year' : n + ' bonus years'} added. Year ${G.year + 1} of ${G.years} starts soon.`, 'BONUS YEARS'); this.tellAll(`Keep playing! ${n === 1 ? 'One more year' : n + ' more years'}.`); this.log(null, `${n} bonus year${n > 1 ? 's' : ''} added.`); return done(`Game runs ${G.years} years now`) }
     }
     return fail('Unknown action') }
@@ -320,5 +329,5 @@ export class Game {
   snapshot() { const G = this.G, now = Date.now();
     const players = G.players.map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, tag: p.tag, cash: Math.round(p.cash), opps: p.opps.map(o => ({ ...o, earned: Math.round(o.earned) })), income: Math.round(p.income), yearIncome: Math.round(p.yearIncome), hist: p.hist.map(v => v == null ? null : Math.round(v)), ready: p.ready, online: p.bot || now - (p.seen || 0) < 15000, soldTip: !!p.soldTip, ask: p.bot ? this.tipAsk(p) : 0, swaps: p.swaps }));
     const priv = Object.fromEntries(this.humans.map(p => [p.id, { known: p.known, offer: G.offers[p.id] || null, swapsIn: G.swapsIn[p.id] || [], note: G.notes[p.id] || null }]));
-    return { t: 'state', code: G.code, seq: G.seq, phase: G.phase, year: G.year, years: G.years, pace: G.pace, bots: G.bots, left: G.left, q: G.q, paused: G.paused, news: G.news, newsTag: G.newsTag || 'NEWS', rate: G.rate || 0, frozen: G.frozen || {}, double: G.double, crowdK: G.crowdK, volK: G.volK, costK: G.costK, raise: G.raise, swan: G.swan, H: G.H, startH: G.startH, move: G.move, scale: G.scale, deals: G.deals, players, log: G.log.slice(0, 16), popH: G.popH, pops: G.pops, popK: G.popK, report: G.report, final: G.final, flood: G.flood, next: G.next || null, alert: G.alert || null, priv } }
+    return { t: 'state', code: G.code, seq: G.seq, phase: G.phase, year: G.year, years: G.years, pace: G.pace, times: { tips: this.T('tips'), market: this.T('market'), review: this.T('review') }, custom: !!(G.times && Object.keys(G.times).length), bots: G.bots, left: G.left, q: G.q, paused: G.paused, news: G.news, newsTag: G.newsTag || 'NEWS', rate: G.rate || 0, frozen: G.frozen || {}, double: G.double, crowdK: G.crowdK, volK: G.volK, costK: G.costK, raise: G.raise, swan: G.swan, H: G.H, startH: G.startH, move: G.move, scale: G.scale, deals: G.deals, players, log: G.log.slice(0, 16), popH: G.popH, pops: G.pops, popK: G.popK, report: G.report, final: G.final, flood: G.flood, next: G.next || null, alert: G.alert || null, priv } }
 }
