@@ -1,4 +1,4 @@
-import { Game, IND, BY, RULES, PACES, STANCES, val, money, pc, esc, ranked, crowdLabel, cityMood, ord, howTo } from './engine.js';
+import { Game, IND, BY, RULES, PACES, STANCES, val, money, pc, esc, ranked, crowdLabel, cityMood, ord, howTo, MONEY, slotsOf } from './engine.js';
 import { morph } from './dom.js';
 import { mapSVG } from './mapview.js';
 import { connect, mode, dbOn, saveGame, loadGame, gameExists } from './net.js';
@@ -41,7 +41,7 @@ export async function runHost(app, code) {
     else toast('Game restored. Picking up where it left off.') }
   // Moved here from a finished game with "New game code": keep the PIN and the setup, and the players follow on their own.
   const ownPin = local ? local.G.gmPin : carry ? carry.pin : null;   // null: this screen doesn't know the PIN yet
-  if (carry && !game.G.players.length) { Object.assign(game.G, { gmPin: carry.pin, pace: carry.pace, times: carry.times || {}, bots: carry.bots, years: carry.years, news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') }
+  if (carry && !game.G.players.length) { Object.assign(game.G, { gmPin: carry.pin, pace: carry.pace, times: carry.times || {}, bots: carry.bots, years: carry.years, ...Object.fromEntries(['startCash', 'raise', 'slots', 'mkt'].filter(k => carry[k] != null).map(k => [k, carry[k]])), news: 'New game! Everyone from the last game is joining.' }); localStorage.removeItem('nh-carry') }
 
   function askPin(msg) {
     app.innerHTML = `<main class="land"><form class="panel" id="hpin" style="max-width:460px;margin:40px auto"><h2>Resume game ${esc(code)}</h2>
@@ -81,6 +81,8 @@ export async function runHost(app, code) {
         <p style="margin-top:12px;font-weight:600">${hs.length ? `${hs.length} player${hs.length > 1 ? 's' : ''} in the lobby` : 'Waiting for the first player…'}</p><div class="roster">${hs.map(p => `<span class="${game.online(p) ? '' : 'off'}"><i class="dot" style="background:${p.color}"></i>${esc(p.name)} <button data-h="kick" data-id="${p.id}" aria-label="Remove ${esc(p.name)}">✕</button></span>`).join('')}</div>
         <div class="opts" style="margin-top:14px"><label class="field">Pace<select data-o="pace">${Object.keys(PACES).map(k => `<option value="${k}" ${g.pace === k ? 'selected' : ''}>${{ normal: 'Normal · 30 min', quick: 'Quick · 20 min', relaxed: 'Relaxed · 40 min' }[k]}</option>`).join('')}</select></label>
         <label class="field">Computer players<select data-o="bots">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${String(g.bots) === String(n) ? 'selected' : ''}>${n ? n : 'None'}</option>`).join('')}<option value="fill" ${g.bots === 'fill' ? 'selected' : ''}>Fill to 6 players${hs.length < 6 ? ` (+${fill})` : ''}</option></select></label>
+        <label class="field">Starting cash${moneySel('startCash')}</label><label class="field">Yearly savings${moneySel('raise')}</label>
+        <label class="field">Business slots<select data-o="slots">${[...new Set([...MONEY.slots.o, slotsOf(g)])].sort((a, b) => a - b).map(n => `<option value="${n}" ${slotsOf(g) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="field">Years<select data-o="years">${Array.from({ length: RULES.MAX_YEARS - RULES.MIN_YEARS + 1 }, (_, i) => i + RULES.MIN_YEARS).map(n => `<option value="${n}" ${g.years === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>
         <p class="note" style="margin-top:12px">${nb ? `${nb} computer player${nb > 1 ? 's' : ''} will join when you start.` : 'No computer players. Only the people on phones will play.'}</p>
         <p class="note" style="margin-top:6px"><b>Host controls</b> (top right) open in their own window. Share only this game window in Zoom so players can't see them. You can move the controls to your phone from there.${Date.now() - (g.gmSeen || 0) < 15000 ? ' <b class="up">● Controls connected</b>' : ''}</p><div class="btns"><button class="sun big" data-h="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
@@ -91,13 +93,15 @@ export async function runHost(app, code) {
     if (g.phase === 'review') { const best = ranked(g).slice(0, 3);
       return `<h2>Year ${g.year} results</h2><ul class="report">${(g.report || []).map(([s, m]) => `<li><span style="color:${BY[s].c};font-weight:700">${BY[s].d}</span><span>${crowdLabel(g, s)} · <b class="${m >= 0 ? 'up' : 'down'}">${pc(m)}</b></span></li>`).join('')}</ul><p class="note">Districts drift back toward normal between years. What boomed may cool. What slumped may be a bargain.</p><p style="font-weight:600">Leading: ${best.map(p => esc(p.name)).join(', ')}</p><p class="note">${g.paused ? 'Paused.' : `Next year starts in ${clockText()}`}</p><div class="btns">${pauseBtn()}<button class="big" data-h="next">Start year ${g.year + 1}</button></div>` }
     if (g.phase === 'over') { const w = g.players.find(p => p.id === g.final.ranking[0]);
-      return `<h2>${esc(w.name)} wins Neo Harbor!</h2><p class="huge up">${money(val(g, w))}</p><p>Everyone started with ${money(RULES.START)} and saved ${money(RULES.RAISE)} a year.</p><div class="awards">${g.final.awards.map(a => `<div><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join('')}</div><div class="btns"><button class="sun big" data-h="again">Play again with the same players</button><button data-h="newgame">New game code</button><button data-h="more" ${g.years >= RULES.MAX_YEARS ? 'disabled' : ''}>Keep playing: +1 year</button></div><p class="note">Everyone stays on their phone either way. They land in the new lobby on their own.</p>` }
+      return `<h2>${esc(w.name)} wins Neo Harbor!</h2><p class="huge up">${money(val(g, w))}</p><p>Everyone started with ${money(g.startCash ?? RULES.START)} and saved ${money(g.raise ?? RULES.RAISE)} a year.</p><div class="awards">${g.final.awards.map(a => `<div><b>${esc(a[0])}</b>${esc(a[1])}</div>`).join('')}</div><div class="btns"><button class="sun big" data-h="again">Play again with the same players</button><button data-h="newgame">New game code</button><button data-h="more" ${g.years >= RULES.MAX_YEARS ? 'disabled' : ''}>Keep playing: +1 year</button></div><p class="note">Everyone stays on their phone either way. They land in the new lobby on their own.</p>` }
     return '' }
+  // Presets plus the current amount, in case the Game Master typed a custom one.
+  function moneySel(k) { const v = G()[k] ?? (k === 'raise' ? RULES.RAISE : RULES.START); return `<select data-o="${k}">${[...new Set([...MONEY[k].o, v])].sort((a, b) => a - b).map(n => `<option value="${n}" ${v === n ? 'selected' : ''}>${money(n)}</option>`).join('')}</select>` }
   function lbHTML() { const g = G(), rows = ranked(g), final = g.phase === 'over';
     return `<thead><tr><th>Player</th><th>Net worth</th><th>${final ? 'Total profit' : 'This year'}</th><th>Owns</th></tr></thead><tbody>${rows.map((p, i) => { const pr = final ? p.income : p.yearIncome; return `<tr style="${game.online(p) ? '' : 'opacity:.5'}"><td>${g.phase !== 'lobby' ? `<b>${i + 1}</b> ` : ''}<span class="dot" style="background:${p.color}"></span>${esc(p.name)}${p.bot ? ' <span class="mut" style="font-size:12px">cpu</span>' : ''}</td><td><b>${money(val(g, p))}</b></td><td class="${pr >= 0 ? 'up' : 'down'}">${pr >= 0 ? '+' : ''}${money(pr)}</td><td><span class="chips">${p.opps.map(o => `<span class="chip" style="background:${BY[o.s].c}" title="${esc(o.n)}">${esc(BY[o.s].n.split(' ')[0])}</span>`).join('')}</span></td></tr>` }).join('')}</tbody>` }
   function paintChart() { const g = G(), el = $('chart'), W = el.clientWidth, Hh = el.clientHeight;
     $('chartTitle').textContent = g.phase === 'lobby' ? 'How to play' : 'Net worth by year';
-    if (g.phase === 'lobby') { morph(el, `<ol class="howto">${howTo().map(t => `<li>${t}</li>`).join('')}</ol>`); return }
+    if (g.phase === 'lobby') { morph(el, `<ol class="howto">${howTo(g).map(t => `<li>${t}</li>`).join('')}</ol>`); return }
     if (!W || !g.players.some(p => p.hist.filter(v => v != null).length > 1)) { el.innerHTML = '<p class="note">The chart fills in as the years go by.</p>'; return }
     const l = 56, r = W - 60, t = 12, b = Hh - 26; const all = g.players.flatMap(p => p.hist).filter(v => v != null), mn = Math.min(...all) * .95, mx = Math.max(...all) * 1.03;
     const X = i => l + i * (r - l) / g.years, Y = v => b - (v - mn) / (mx - mn || 1) * (b - t); const step = [1000, 2000, 5000, 10000, 20000, 50000, 100000].find(x => (mx - mn) / x <= 5) || 200000; const ticks = []; for (let v = Math.ceil(mn / step) * step; v <= mx; v += step) ticks.push(v);
@@ -106,7 +110,7 @@ export async function runHost(app, code) {
     g.players.forEach(p => { const pts = p.hist.map((v, j) => v == null ? null : `${X(j)},${Y(v)}`).filter(Boolean); if (!pts.length) return; const last = pts.at(-1).split(','); s += `<polyline points="${pts.join(' ')}" fill="none" stroke="${p.color}" stroke-width="${p.bot ? 2 : 3}" opacity="${p.bot ? .6 : 1}"/><circle cx="${last[0]}" cy="${last[1]}" r="4" fill="${p.color}"/>` });
     el.innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Net worth of every player by year">${s}</svg>` }
   // ---- Big popups on the shared screen for Game Master moves and the Black Swan. They close on their own, or tap ✕ / anywhere / Esc. ----
-  const POP = { 'BREAKING': ['📰', 'Breaking news', '#ff7a45'], 'BLACK SWAN': ['🦢', 'Black Swan', '#7950f2'], 'CENTRAL BANK': ['🏦', 'Central Bank', '#1fa35b'], 'CITY HALL': ['🏛️', 'City Hall', '#c77700'], 'RUMOR': ['🤫', 'Rumor', '#7950f2'], 'FLASH SALE': ['⚡', 'Flash sale', '#141a22'], 'LUCKY BREAK': ['🍀', 'Lucky break', '#20c997'], 'BONUS YEARS': ['⏳', 'Bonus time', '#1fa35b'], 'BIDDING WAR': ['🔨', 'Bidding war', '#e64980'] };
+  const POP = { 'BREAKING': ['📰', 'Breaking news', '#ff7a45'], 'BLACK SWAN': ['🦢', 'Black Swan', '#7950f2'], 'CENTRAL BANK': ['🏦', 'Central Bank', '#1fa35b'], 'CITY HALL': ['🏛️', 'City Hall', '#c77700'], 'RUMOR': ['🤫', 'Rumor', '#7950f2'], 'FLASH SALE': ['⚡', 'Flash sale', '#141a22'], 'LUCKY BREAK': ['🍀', 'Lucky break', '#20c997'], 'BONUS YEARS': ['⏳', 'Bonus time', '#1fa35b'], 'BIDDING WAR': ['🔨', 'Bidding war', '#e64980'], 'NEW LISTINGS': ['🏗️', 'Second wave', '#c77700'], 'NEW IN TOWN': ['🏙️', 'New in town', '#7950f2'] };
   const ICONS = [[/green/i, '🌱'], [/oil|energy/i, '🛢️'], [/\bAI\b|chip|robot/i, '🤖'], [/skyport|air taxi|summer/i, '✈️'], [/recession|fears/i, '📉'], [/cuts? rates|rates get cut|easy/i, '💸'], [/rates jump|raises rates|tight/i, '📈'], [/collapse|crash|bubble/i, '💥'], [/crypto/i, '🪙'], [/blockbuster|movie|streaming/i, '🎬'], [/drug|health/i, '💊'], [/drone|delivery/i, '🚁'], [/harvest|food/i, '🌾'], [/heights|housing|live in/i, '🏙️'], [/phone|tech/i, '📱'], [/strike/i, '✊'], [/gold/i, '🥇'], [/spending/i, '🛍️'], [/concert|tour/i, '🎤'], [/cyber/i, '🛡️'], [/theme park/i, '🎢'], [/audit|back taxes/i, '🧾'], [/new tax/i, '💸'], [/subsidy/i, '💰'], [/freeze/i, '❄️'], [/permit/i, '🏗️'], [/double payday/i, '💵'], [/price war/i, '⚔️']];
   const popDur = a => ({ 'FLASH SALE': 12000, 'BLACK SWAN': 12000, 'BIDDING WAR': 5000 }[a.tag] || 9000);
   let popK = null, popClosed = null, popTimer = null;
@@ -133,7 +137,7 @@ export async function runHost(app, code) {
     paintPop(); if (g.next && !moving) moveTo(g.next) }
   // Tell every phone and the host controls where the new game is, give that a moment to reach them, then follow.
   function moveTo(next) { moving = true; toast('Starting game ' + next + '. Everyone will move over.');
-    try { localStorage.setItem('nh-carry', JSON.stringify({ to: next, at: Date.now(), pin: G().gmPin, pace: G().pace, times: G().times || {}, bots: G().bots, years: G().years })) } catch (e) { }
+    try { localStorage.setItem('nh-carry', JSON.stringify({ to: next, at: Date.now(), pin: G().gmPin, pace: G().pace, times: G().times || {}, bots: G().bots, years: G().years, startCash: G().startCash, raise: G().raise, slots: G().slots, mkt: G().mkt })) } catch (e) { }
     const nudge = setInterval(() => { dirty = true }, 300);
     setTimeout(() => { clearInterval(nudge); localStorage.removeItem('nh-host'); go({ host: next }) }, 2000) }
 
@@ -213,7 +217,7 @@ export async function runHost(app, code) {
     if (h === 'more') { game.gmAction({ t: 'more', v: 1 }); return }
     game.hostAction(h) });
   addEventListener('keydown', e => { if (active && (e.key === 'p' || e.key === 'P') && !e.metaKey && !e.ctrlKey && !e.altKey && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) { const g = G(); if (g.phase !== 'lobby' && g.phase !== 'over') game.hostAction('pause') } });
-  app.addEventListener('change', e => { const s = e.target.closest('[data-o]'); if (!s) return; const k = s.dataset.o; game.setOption(k, k === 'years' ? +s.value : s.value) });
+  app.addEventListener('change', e => { const s = e.target.closest('[data-o]'); if (!s) return; const k = s.dataset.o; if (MONEY[k]) { const r = game.gmAction({ t: 'money', k, v: s.value }); if (r && !r.ok) toast(r.t); return } game.setOption(k, k === 'years' ? +s.value : s.value) });
   new ResizeObserver(() => paintChart()).observe($('chart'));
   render();
   setInterval(() => { paintMeta(); const g = G(); if (['tips', 'market', 'review', 'lobby'].includes(g.phase)) { const ph = $('phase'); if (document.activeElement.tagName !== 'SELECT' || !ph.contains(document.activeElement)) morph(ph, phaseHTML()) } }, 1000);

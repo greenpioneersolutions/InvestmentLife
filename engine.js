@@ -20,11 +20,25 @@ const CARDS = [['Phone repair shop', 'TECH', 6000, 270], ['Gaming cafe', 'TECH',
   ['Duplex rental', 'REAL', 10000, 400], ['Self storage units', 'REAL', 14000, 560], ['Micro loft tower', 'REAL', 17000, 690], ['Apartment building', 'REAL', 22000, 880],
   ['Escape room', 'FUN', 6000, 290], ['Mini golf course', 'FUN', 8000, 370], ['VR arcade', 'FUN', 11000, 510], ['Holo movie theater', 'FUN', 15000, 700],
   ['Gold coins in a vault', 'GOLD', 6000, 40], ['Gold bars', 'GOLD', 12000, 80], ['City savings bond', 'BOND', 5000, 80], ['Big savings bond', 'BOND', 10000, 160],
-  ['Crypto mining rig', 'COIN', 5000, 330], ['Crypto mining farm', 'COIN', 11000, 740]];
+  ['Crypto mining rig', 'COIN', 5000, 330], ['Crypto mining farm', 'COIN', 11000, 740],
+  ['Drone repair shop', 'TECH', 7000, 310], ['Coding school', 'TECH', 12000, 540], ['Solar roof installer', 'ENRG', 9000, 400], ['Wind turbine', 'ENRG', 14000, 630],
+  ['Dental office', 'HLTH', 10000, 440], ['Physical therapy clinic', 'HLTH', 13000, 570], ['Coffee cart', 'FOOD', 3000, 140], ['Sushi bar', 'FOOD', 11000, 480],
+  ['Bike rental hut', 'TRVL', 5000, 240], ['Surf school', 'TRVL', 7000, 330], ['Tiny home lot', 'REAL', 8000, 320], ['Parking garage', 'REAL', 12000, 480],
+  ['Karaoke bar', 'FUN', 5000, 240], ['Bowling alley', 'FUN', 13000, 600], ['Crypto ATM network', 'COIN', 8000, 530]];
+// Big businesses. They join the market from year 3, or sooner when players are rich, so late-game cash has somewhere to go.
+const BIG = [['Data center', 'TECH', 40000, 1760], ['Chip design lab', 'TECH', 60000, 2600], ['Wind farm', 'ENRG', 38000, 1680], ['Battery gigafactory', 'ENRG', 65000, 2850],
+  ['Biotech lab', 'HLTH', 42000, 1850], ['Private hospital', 'HLTH', 70000, 3050], ['Food hall', 'FOOD', 30000, 1330], ['Restaurant chain', 'FOOD', 50000, 2200],
+  ['Cruise ship', 'TRVL', 55000, 2400], ['Beach resort', 'TRVL', 75000, 3250], ['Shopping mall', 'REAL', 50000, 2050], ['Office skyscraper', 'REAL', 80000, 3200],
+  ['Concert arena', 'FUN', 45000, 2000], ['Sports stadium', 'FUN', 70000, 3100], ['Crypto exchange', 'COIN', 35000, 2350], ['Gold reserve vault', 'GOLD', 30000, 200], ['City bond fund', 'BOND', 25000, 400]];
 export const EVENTS = [{ t: 'Oil prices spike', e: { ENRG: 22, TRVL: -18, FOOD: -6 } }, { t: 'A breakthrough AI chip is unveiled', e: { TECH: 25, COIN: 8, ENRG: 5 } }, { t: 'Record summer at Skyport', e: { TRVL: 25, FUN: 10, FOOD: 5 } }, { t: 'Recession fears hit spending', e: { TECH: -12, TRVL: -16, FUN: -14, FOOD: -4, GOLD: 18 } }, { t: 'Interest rates get cut', e: { REAL: 18, TECH: 6 } }, { t: 'Interest rates jump', e: { REAL: -15, TECH: -6 } }, { t: 'A big crypto exchange collapses', e: { COIN: -45, TECH: -4 } }, { t: 'Crypto goes mainstream', e: { COIN: 45 } }, { t: 'Blockbuster season on the Neon Strip', e: { FUN: 25 } }, { t: 'A new wonder drug gets approved', e: { HLTH: 22 } }, { t: 'Health care shake up', e: { HLTH: -14 } }, { t: 'Food delivery drones arrive', e: { FOOD: 16 } }, { t: 'Bad harvest season', e: { FOOD: -12, GOLD: 4 } }, { t: 'Everyone wants to live in Harbor Heights', e: { REAL: 20, FOOD: 3 } }, { t: 'New phone laws hit tech shops', e: { TECH: -18 } }, { t: 'Green energy subsidies pass', e: { ENRG: 16, TECH: 4 } }, { t: 'Streaming keeps people at home', e: { FUN: -16, FOOD: 4 } }, { t: 'Air taxi strike', e: { TRVL: -20 } }, { t: 'Huge new gold mine found', e: { GOLD: -14 } }, { t: 'Everybody is spending!', e: { TECH: 7, ENRG: 7, HLTH: 7, FOOD: 7, TRVL: 7, REAL: 7, FUN: 7, COIN: 7, GOLD: -5 } }, { t: 'Concert tour mania', e: { FUN: 16, TRVL: 8 } }, { t: 'Cyber attack on the banks', e: { TECH: -8, COIN: -16, GOLD: 12 } }, { t: 'Theme parks break attendance records', e: { FUN: 14, TRVL: 10 } }, { t: 'A new diet trend sweeps the city', e: { FOOD: 12, HLTH: 8 } }];
 export const SWANS = [{ t: 'BLACK SWAN: A solar flare knocks out satellites', e: { TECH: -32, COIN: -50, ENRG: 14, GOLD: 30 } }, { t: 'BLACK SWAN: A health scare shuts down Skyport', e: { TRVL: -42, FUN: -28, HLTH: 32, TECH: 10, GOLD: 18 } }, { t: 'BLACK SWAN: Robots go mainstream overnight', e: { TECH: 40, ENRG: 10, FOOD: -12, TRVL: -8 } }];
 export const BOTS = [{ name: 'Priya', color: '#e64980', pers: 'hot', tag: 'chases what is booming' }, { name: 'Leo', color: '#868e96', pers: 'safe', tag: 'keeps lots of cash' }, { name: 'Nova', color: '#12b886', pers: 'wild', tag: 'loves big payouts' }, { name: 'Gus', color: '#1c7ed6', pers: 'tipster', tag: 'trusts every tip' }, { name: 'Ines', color: '#7950f2', pers: 'value', tag: 'buys when others sell' }];
-export const COLORS = ['#ffb000', '#ff6b35', '#3bc9db', '#a9e34b', '#f783ac', '#9775fa', '#ff922b', '#51cf66', '#4dabf7', '#ffd43b', '#e599f7', '#63e6be', '#ff8787', '#74c0fc', '#c0eb75', '#ffa8a8'];
+export const COLORS = ['#ffb000', '#ff6b35', '#3bc9db', '#a9e34b', '#f783ac', '#9775fa', '#ff922b', '#51cf66', '#4dabf7', '#ffd43b', '#e599f7', '#63e6be', '#ff8787', '#74c0fc', '#c0eb75', '#ffa8a8', '#d9480f', '#0ca678', '#5f3dc4', '#e8590c', '#1098ad', '#c2255c', '#66a80f', '#f08c00'];
+export const MAX_HUMANS = 20;
+// Money and market settings the Game Master can change. Custom amounts are allowed between lo and hi.
+export const MONEY = { startCash: { o: [10000, 20000, 35000, 50000, 100000], lo: 1000, hi: 1000000 }, raise: { o: [2500, 5000, 8000, 15000, 25000], lo: 0, hi: 500000 }, stimulus: { o: [5000, 10000, 25000, 50000], lo: 500, hi: 1000000 }, slots: { o: [5, 8, 10, 12], lo: 3, hi: 15 }, mkt: { o: [[1, 'Normal'], [1.5, 'Big'], [2, 'Huge']] } };
+// How many businesses one player can own. Games saved before this setting existed keep the old 5.
+export const slotsOf = G => (G && G.slots) || RULES.SLOTS;
 // Round lengths in seconds, by phase. The Game Master can set tips, market and results to anything in TIMER_LIMITS.
 export const TIMER_LIMITS = { tips: [15, 600, 15], market: [15, 600, 15], review: [5, 180, 5] };
 export const PACES = { normal: { tips: 45, market: 60, quarter: 3, review: 25 }, quick: { tips: 30, market: 40, quarter: 2, review: 15 }, relaxed: { tips: 75, market: 90, quarter: 4, review: 40 } };
@@ -35,13 +49,13 @@ const gauss = () => { let u = 0, v = 0; while (!u) u = Math.random(); while (!v)
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const money = n => (n < 0 ? '-$' : '$') + Math.abs(Math.round(n)).toLocaleString('en-US');
 const cleanName = n => String(n || '').trim().slice(0, 14);
-export const howTo = () => [`Everyone starts with ${money(RULES.START)} and saves ${money(RULES.RAISE)} a year.`, `Each year you get secret tips, then a timed deal market. The first buyer holds a business, but anyone can outbid them by ${money(RULES.BID)} until the clock runs out. Bids can't be taken back.`, 'Businesses earn sales minus costs every quarter. In a slump sales fall but costs stay.', 'Crowded districts split their customers. Spread out and buy when others are scared.', 'Richest after the last year wins.'];
+export const howTo = (G = {}) => [`Everyone starts with ${money(G.startCash ?? RULES.START)} and saves ${money(G.raise ?? RULES.RAISE)} a year. You can own up to ${slotsOf(G)} businesses.`, `Each year you get secret tips, then a timed deal market. The first buyer holds a business, but anyone can outbid them by ${money(RULES.BID)} until the clock runs out. Bids can't be taken back.`, 'Businesses earn sales minus costs every quarter. In a slump sales fall but costs stay.', 'Crowded districts split their customers. Spread out and buy when others are scared.', 'Bigger businesses come to town in later years.', 'Richest after the last year wins.'];
 export const pc = n => (n >= 0 ? '+' : '') + Math.round(n) + '%';
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- economics (pure, used by host and phones) ----------
 export const count = (G, s, extra = 0) => G.players.reduce((m, p) => m + p.opps.filter(o => o.s === s).length, 0) + extra;
-export const cap = (G, s) => BY[s].cap >= 99 ? 99 : Math.max(1, Math.round(BY[s].cap * (G.scale || 1) * G.H[s] / 100));
+export const cap = (G, s) => BY[s].cap >= 99 ? 99 : Math.max(1, Math.round(BY[s].cap * (G.scale || 1) * slotsOf(G) / RULES.SLOTS * G.H[s] / 100));
 export const crowd = (G, s, extra = 0) => { const n = count(G, s, extra), c = cap(G, s); return n <= c ? 1 : Math.pow(c / n, G.crowdK ?? .75) };
 export function econ(G, o, extra = 0) {
   const h = G.H[o.s];
@@ -62,7 +76,7 @@ export const SCENARIOS = { boom: { n: 'Boom Times', t: 'BOOM TIMES! Shoppers are
   goldrush: { n: 'Gold Rush', t: 'GOLD RUSH! Everyone wants something safe to hold', e: { GOLD: 40, COIN: -15, TECH: -6 } },
   cryptowinter: { n: 'Crypto Winter', t: 'CRYPTO WINTER! The Data Docks go dark', e: { COIN: -45, TECH: -10, GOLD: 8 } },
   tourism: { n: 'Tourist Season', t: 'TOURIST SEASON! Skyport and the Neon Strip are packed', e: { TRVL: 30, FUN: 20, FOOD: 10 } } };
-export const DIALS = { crowdK: { n: 'Crowding', o: [[.5, 'Gentle'], [.75, 'Normal'], [1.1, 'Harsh']] }, volK: { n: 'Market swings', o: [[.5, 'Calm'], [1, 'Normal'], [1.7, 'Wild']] }, costK: { n: 'Running costs', o: [[.85, 'Low'], [1, 'Normal'], [1.15, 'High']] }, raise: { n: 'Yearly savings', o: [[2500, '$2,500'], [5000, '$5,000'], [8000, '$8,000']] } };
+export const DIALS = { crowdK: { n: 'Crowding', o: [[.5, 'Gentle'], [.75, 'Normal'], [1.1, 'Harsh']] }, volK: { n: 'Market swings', o: [[.5, 'Calm'], [1, 'Normal'], [1.7, 'Wild']] }, costK: { n: 'Running costs', o: [[.85, 'Low'], [1, 'Normal'], [1.15, 'High']] } };
 export const clock = s => s < 60 ? s + 's' : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 export const ranked = G => [...G.players].sort((a, b) => val(G, b) - val(G, a));
 export const ord = n => n + (['st', 'nd', 'rd'][((n + 90) % 100 - 10) % 10 - 1] || 'th');
@@ -74,7 +88,7 @@ const nid = () => (++uid).toString(36) + Math.random().toString(36).slice(2, 5);
 export class Game {
   constructor(code, onChange) {
     this.onChange = onChange;
-    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', times: {}, bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, startCash: 20000, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
+    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', times: {}, bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, startCash: 20000, slots: 8, mkt: 1, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
     this.timer = setInterval(() => this.tick(), 1000);
   }
   restore(G) { this.G = G; this.changed() }
@@ -95,7 +109,7 @@ export class Game {
       if (want && want !== (p.asked ?? p.name) && G.phase === 'lobby') { p.asked = want; p.name = this.uniqueName(want, p.id); this.changed() }
       if (wasOff) { this.log(p, 'is back.'); this.changed() } return p }
     if (!name || (G.kicked || []).includes(id)) return null;
-    if (this.humans.length >= 14) return null;
+    if (this.humans.length >= MAX_HUMANS) return null;
     const used = new Set(G.players.map(x => x.color));
     const asked = cleanName(name) || 'Player';
     p = this.mk({ id, name: this.uniqueName(asked, id), asked, color: COLORS.find(c => !used.has(c)) || pick(COLORS), bot: false, tag: '' });
@@ -106,7 +120,7 @@ export class Game {
   uniqueName(want, id) { const taken = n => this.G.players.some(x => x.id !== id && x.name.toLowerCase() === n.toLowerCase());
     let nm = want, i = 2; while (taken(nm)) nm = want.slice(0, 11) + ' ' + i++; return nm }
   resetLobby() { const G = this.G, keep = this.humans.filter(p => Date.now() - (p.seen || 0) < 60000).map(p => ({ id: p.id, name: p.name, asked: p.asked, color: p.color, seen: p.seen }));
-    Object.assign(G, { phase: 'lobby', deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, year: 0, left: 0, q: 0, paused: false, next: null, alert: null, flashQ: null, news: 'New game! Same players. The host can start when ready.', swan: false, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], rate: 0, frozen: {}, permits: {}, double: null, newsTag: 'NEWS' });
+    Object.assign(G, { phase: 'lobby', deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, year: 0, left: 0, q: 0, paused: false, next: null, alert: null, flashQ: null, news: 'New game! Same players. The host can start when ready.', swan: false, log: [], offers: {}, swapsIn: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], rate: 0, frozen: {}, permits: {}, double: null, newsTag: 'NEWS', bigOn: null, bigNew: null, waved: null });
     G.players = keep.map(k => this.mk({ ...k, bot: false, tag: '' })); this.rescale(); this.changed() }
   kick(id) { const G = this.G; G.kicked = [...(G.kicked || []), id]; G.players = G.players.filter(p => p.id !== id || p.bot); this.changed() }
   // Change how many years the game runs. In the lobby: any length. During the game: never shorter than the current year,
@@ -125,7 +139,7 @@ export class Game {
   mLen() { return this.G.mLen || this.T('market') }
   // How long a round lasts: the Game Master's own setting, or the pace's.
   T(k) { const t = this.G.times; return (t && t[k]) || PACES[this.G.pace][k] }
-  rescale() { this.G.scale = clamp(this.G.players.length / 6, .5, 2.6) }
+  rescale() { this.G.scale = clamp(this.G.players.length / 6, .5, 4) }
 
   start() {
     const G = this.G; if (G.phase !== 'lobby' || !this.humans.length) return;
@@ -148,11 +162,34 @@ export class Game {
     if (r < .85) { const s = Math.random() < .75 ? pick(downs.slice(0, 3)) : pick(ups.slice(0, 3)); return { k: 'down', s, text: `${BY[s].d} (${BY[s].n}) will struggle this year.` } }
     const byAbs = [...syms].sort((a, b) => Math.abs(E[b]) - Math.abs(E[a])); const s = pick(byAbs.slice(0, 2)); return { k: 'big', s, text: `Something big is coming for ${BY[s].d}.` } }
   judge(t) { const G = this.G, m = (G.H[t.s] / G.startH[t.s] - 1) * 100; if (t.k === 'up') return m > 0; if (t.k === 'down') return m < 0; return Math.abs(m) >= 15 }
-  listings() { const G = this.G, out = [], flood = [];
-    IND.forEach(x => { if (G.frozen[x.s]) return; let n; if (x.s === 'BOND') n = Math.max(1, Math.round(G.scale)); else if (x.s === 'GOLD') n = Math.max(1, Math.round((G.H.GOLD > 105 ? 2 : 1) * G.scale)); else n = clamp(Math.round((Math.pow(G.H[x.s] / 100, 2.4) * 1.3 + rnd(-.5, .6)) * G.scale), 0, 9);
-      n += G.permits[x.s] || 0; if (x.s !== 'BOND' && x.s !== 'GOLD' && n >= 3 * G.scale) flood.push(x.d); const cards = shuf(CARDS.filter(c => c[1] === x.s));
-      for (let i = 0; i < n; i++) { const c = cards[i % cards.length]; const f = x.s === 'BOND' ? 1 : Math.pow(G.H[x.s] / 100, 1.2) * rnd(.92, 1.08) * (1 + .03 * (G.rate || 0)); out.push({ id: nid(), n: c[0], s: x.s, P0: c[2], p0: c[3], price: Math.round(c[2] * f / 100) * 100, owner: null }) } });
-    G.flood = flood; G.permits = {}; return out }
+  // A listing from a card. f overrides the usual price (heat, a little luck and the bank's stance).
+  deal(c, f) { const G = this.G, s = c[1]; f = f ?? (s === 'BOND' ? 1 : Math.pow(G.H[s] / 100, 1.2) * rnd(.92, 1.08) * (1 + .03 * (G.rate || 0)));
+    const d = { id: nid(), n: c[0], s, P0: c[2], p0: c[3], price: Math.round(c[2] * f / 100) * 100, owner: null }; if (BIG.includes(c)) d.big = true; return d }
+  // How many businesses players could buy right now: open slots, limited by cash (about $12k a business).
+  demand(minus = 0) { const G = this.G, sl = slotsOf(G); return G.players.reduce((m, p) => m + Math.min(sl - p.opps.length, Math.max(0, p.cash) / 12000), 0) - minus / 12000 }
+  // Big businesses arrive in year 3 (sooner in a short game), or right away when players start rich. Once here, they stay.
+  bigNow() { const G = this.G, avg = G.players.reduce((m, p) => m + p.cash, 0) / Math.max(1, G.players.length);
+    if (!G.bigOn && (G.year >= Math.min(3, G.years) || avg >= 40000)) { G.bigOn = G.year; return 'new' } return G.bigOn ? 'on' : '' }
+  // At least one big business for every 5 players, and one more for every $50k of spare cash, up to one per player.
+  // Full players count too: a rich player sells a small business to trade up.
+  bigListings() { const G = this.G, n = G.players.length, spare = G.players.reduce((m, p) => m + Math.max(0, p.cash - 15000), 0);
+    const k = clamp(Math.round(spare / 50000 * (G.mkt || 1)), Math.max(1, Math.round(n / 5)), Math.max(2, n)), ds = IND.filter(x => !G.frozen[x.s] && BIG.some(c => c[1] === x.s)), out = [];
+    for (let i = 0; i < k; i++) { const ws = ds.map(x => Math.pow(G.H[x.s] / 100, 2) * (x.cap >= 99 ? .5 : 1)); let r = Math.random() * ws.reduce((a, b) => a + b, 0), j = 0; while (r > ws[j] && j < ds.length - 1) { r -= ws[j]; j++ }
+      out.push(this.deal(pick(BIG.filter(c => c[1] === ds[j].s)))) } return out }
+  listings() { const G = this.G, out = [], flood = [], big = this.bigNow(), bigs = big ? this.bigListings() : [];
+    // The market grows with the number of players (scale) and again when players hold more cash or slots than a normal game.
+    const normal = 12.8 * G.scale, sc = G.scale * clamp(this.demand(bigs.reduce((m, d) => m + d.price, 0) / 2) * 1.25 / normal, 1, 3) * (G.mkt || 1), most = clamp(Math.round(4 * sc), 9, 20);
+    IND.forEach(x => { if (G.frozen[x.s]) return; let n; if (x.s === 'BOND') n = Math.max(1, Math.round(sc)); else if (x.s === 'GOLD') n = Math.max(1, Math.round((G.H.GOLD > 105 ? 2 : 1) * sc)); else n = clamp(Math.round((Math.pow(G.H[x.s] / 100, 2.4) * 1.3 + rnd(-.5, .6)) * sc), 0, most);
+      n += G.permits[x.s] || 0; if (x.s !== 'BOND' && x.s !== 'GOLD' && n >= 3 * sc) flood.push(x.d); const cards = shuf(CARDS.filter(c => c[1] === x.s));
+      for (let i = 0; i < n; i++) out.push(this.deal(cards[i % cards.length])) });
+    G.flood = flood; G.permits = {}; G.bigNew = big === 'new' ? bigs.map(d => d.n) : null; return [...bigs, ...out] }
+  // Second wave: if the market nearly sells out in its first half while people still have cash and room, fresh listings drop. Once a year.
+  wave() { const G = this.G, sl = slotsOf(G), len = this.mLen(), el = len - G.left; if (G.waved === G.year || el < 5 || el > len * .6) return;
+    const open = G.deals.filter(d => !d.owner).length, hungry = G.players.filter(p => p.opps.length < sl && p.cash >= 5000); if (open > Math.max(2, G.deals.length * .2) || hungry.length < 2) return;
+    G.waved = G.year; const top = Math.max(...hungry.map(p => p.cash)), pool = [...CARDS, ...(G.bigOn ? BIG : [])].filter(c => !G.frozen[c[1]] && c[2] * Math.pow(G.H[c[1]] / 100, 1.2) <= top);
+    if (!pool.length) return; const n = clamp(Math.round(hungry.length * 1.2 * (G.mkt || 1)), 3, 20), add = Array.from({ length: n }, () => this.deal(pick(pool))); G.deals.push(...add);
+    G.players.filter(p => p.bot).forEach(p => { p.buyAt = [...(p.buyAt || []), el + ri(3, 8)] });
+    this.headline(`Second wave! ${n} fresh businesses just hit the market. Check your phone.`, 'NEW LISTINGS'); this.tellAll(`${n} new businesses just listed. Go!`) }
   startYear() { const G = this.G, P = PACES[G.pace];
     if (G.year > 1) G.players.forEach(p => { p.cash += G.raise ?? RULES.RAISE });
     G.players.forEach(p => { p.yearStart = val(G, p); p.yearIncome = 0; p.soldTip = false; p.ask = null; p.ready = false; if (p.st) p.st.ya = 0 });
@@ -163,6 +200,8 @@ export class Game {
     G.players.filter(p => p.bot).forEach(p => this.botPrune(p));
     G.phase = 'tips'; G.left = this.T('tips'); G.swan = false;
     G.newsTag = 'NEWS'; G.news = (G.year > 1 ? `Year ${G.year}. Everyone saved ${money(G.raise ?? RULES.RAISE)}. ` : '') + (G.flood.length ? `New listings flood ${G.flood.join(' and ')}. Hot districts get crowded fast.` : G.year === 1 ? 'Read your secret tips on your phone. The deal market opens soon.' : 'A quiet year for new listings. Bargains are rare.');
+    const bigs = G.deals.filter(d => d.big).length; if (bigs && !G.bigNew) G.news += ` ${bigs === 1 ? 'One big business is' : bigs + ' big businesses are'} for sale too.`;
+    if (G.bigNew) { const names = [...new Set(G.bigNew)]; this.alert('NEW IN TOWN', `Big businesses arrive in Neo Harbor: ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''}. They cost more and earn more.`); G.news = `New in town: big businesses like the ${names[0]}! ` + G.news; this.tellAll('Big businesses just arrived. Check the market.') }
     this.log(null, `Year ${G.year} begins. ${G.deals.length} businesses are for sale.`); this.changed() }
 
   // ---- bots ----
@@ -171,7 +210,7 @@ export class Game {
     if (d.s === 'BOND' || d.s === 'GOLD') pr = econ(G, d).profit; else { const save = G.H[d.s]; G.H[d.s] = save * (1 + this.signal(p, d.s)); pr = econ(G, d, p.pers === 'hot' ? 0 : 1).profit; G.H[d.s] = save }
     let y = 4 * pr / d.price; const h = G.H[d.s]; if (p.pers === 'hot') y += (h - 100) / 400; if (p.pers === 'value') y += (100 - h) / 300; if (p.pers === 'safe') { if (d.s === 'BOND' || d.s === 'GOLD') y += .08; if (d.s === 'COIN') y -= .3 } if (p.pers === 'wild' && (d.s === 'COIN' || d.s === 'TECH')) y += .06;
     if (p.opps.some(o => o.s === d.s)) y -= p.pers === 'hot' ? 0 : .05; return y + rnd(-.02, .02) }
-  botBuy(p, canBid) { const G = this.G; if (p.opps.length >= RULES.SLOTS) return; const buffer = { safe: 6000, wild: 0, hot: 500, tipster: 1500, value: 2500 }[p.pers], min = { safe: .1, wild: .08, hot: .06, tipster: .1, value: .12 }[p.pers];
+  botBuy(p, canBid) { const G = this.G; if (p.opps.length >= slotsOf(G)) return; const buffer = { safe: 6000, wild: 0, hot: 500, tipster: 1500, value: 2500 }[p.pers], min = { safe: .1, wild: .08, hot: .06, tipster: .1, value: .12 }[p.pers];
     const opts = G.deals.filter(d => !d.owner && d.price <= p.cash - buffer).map(d => [d, this.botScore(p, d)]).filter(x => x[1] > min).sort((a, b) => b[1] - a[1]); if (opts.length) return this.buyDeal(p, opts[0][0]);
     // Sometimes a computer player gets into a bidding war, if the business still looks good at the higher price.
     if (!canBid || Math.random() > .4) return; const bids = G.deals.filter(d => d.owner && d.owner !== p.id && d.price + RULES.BID <= p.cash - buffer).map(d => [d, this.botScore(p, { ...d, price: d.price + RULES.BID })]).filter(x => x[1] > min + .02).sort((a, b) => b[1] - a[1]); if (bids.length) this.outbid(p, bids[0][0]) }
@@ -179,14 +218,14 @@ export class Game {
     if (pr < 0 && p.pers !== 'value' && Math.random() < .7) sell = true; if (p.pers === 'value' && h > 140) sell = true; if (p.pers === 'hot' && h < 90) sell = true; if (this.signal(p, o.s) < -.2 && p.pers !== 'value' && Math.random() < .5) sell = true;
     if (sell) this.sellOpp(p, o) } }
   incoming(me) { const G = this.G, bots = G.players.filter(p => p.bot); if (!bots.length || !me.opps.length) return null; const b = pick(bots), o = pick(me.opps), v = value(G, o);
-    if (Math.random() < .6) { const cash = Math.round(v * rnd(1.08, 1.22) / 50) * 50; if (b.cash < cash || b.opps.length >= RULES.SLOTS) return null; return { id: nid(), b: b.id, kind: 'buy', o: o.id, cash, text: `${b.name} wants to buy your ${o.n} for ${money(cash)}. It is worth about ${money(v)} today.` } }
+    if (Math.random() < .6) { const cash = Math.round(v * rnd(1.08, 1.22) / 50) * 50; if (b.cash < cash || b.opps.length >= slotsOf(G)) return null; return { id: nid(), b: b.id, kind: 'buy', o: o.id, cash, text: `${b.name} wants to buy your ${o.n} for ${money(cash)}. It is worth about ${money(v)} today.` } }
     if (!b.opps.length) return null; const t = pick(b.opps); return { id: nid(), b: b.id, kind: 'swap', o: o.id, t: t.id, text: `${b.name} offers their ${t.n} in ${BY[t.s].d} for your ${o.n} in ${BY[o.s].d}.` } }
 
   // ---- shared actions ----
-  buyDeal(p, d, how) { const G = this.G; if (d.owner || p.cash < d.price || p.opps.length >= RULES.SLOTS) return false; if (d.list == null) d.list = d.price; d.owner = p.id; p.cash -= d.price; const o = { id: nid(), n: d.n, s: d.s, P0: d.P0, p0: d.p0, paid: d.price, y: G.year, earned: 0, boughtH: G.H[d.s] }; p.opps.push(o); d.opp = o.id; this.log(p, how || `bought the ${d.n} in ${BY[d.s].d} for ${money(d.price)}.`); if (!p.bot) this.stat(p)[how ? 'bids' : 'buys']++; this.changed(); return true }
+  buyDeal(p, d, how) { const G = this.G; if (d.owner || p.cash < d.price || p.opps.length >= slotsOf(G)) return false; if (d.list == null) d.list = d.price; d.owner = p.id; p.cash -= d.price; const o = { id: nid(), n: d.n, s: d.s, P0: d.P0, p0: d.p0, paid: d.price, y: G.year, earned: 0, boughtH: G.H[d.s] }; p.opps.push(o); d.opp = o.id; this.log(p, how || `bought the ${d.n} in ${BY[d.s].d} for ${money(d.price)}.`); if (!p.bot) this.stat(p)[how ? 'bids' : 'buys']++; this.changed(); return true }
   // Outbid the current holder while the market is open: they get their money back, the new bidder pays more. No take-backs.
   outbid(p, d, all) { const G = this.G, prev = G.players.find(x => x.id === d.owner);
-    if (G.phase !== 'market' || G.paused || !d.owner || d.owner === p.id || p.opps.length >= RULES.SLOTS) return false;
+    if (G.phase !== 'market' || G.paused || !d.owner || d.owner === p.id || p.opps.length >= slotsOf(G)) return false;
     let amt = d.price + RULES.BID; if (p.cash < amt) { if (!all || p.cash <= d.price) return false; amt = Math.floor(p.cash) }
     if (d.list == null) d.list = d.price;
     if (prev) { if (!prev.bot) this.stat(prev).lost++; const o = prev.opps.find(x => x.id === d.opp); if (o) { prev.opps = prev.opps.filter(x => x !== o); prev.cash += o.paid } prev.ready = false;
@@ -221,7 +260,7 @@ export class Game {
     if (m.t === 'swapReply') { const list = G.swapsIn[p.id] || [], s = list.find(x => x.id === m.id); if (!s) return; G.swapsIn[p.id] = list.filter(x => x !== s); const a = G.players.find(x => x.id === s.from), give = a && a.opps.find(o => o.id === s.give), get = p.opps.find(o => o.id === s.get);
       if (m.accept && (this.bidding(give) || this.bidding(get))) { this.note(p, 'Bidding is still open on one of those. Try again after the market closes.'); if (a) this.note(a, `${p.name} couldn't take your trade while bidding was open.`) } else if (m.accept && a && give && get && canTrade) { this.doSwap(a, give, p, get); this.note(a, `${p.name} accepted your trade!`) } else if (a) { this.note(a, `${p.name} turned down your trade.`) } this.changed(); return }
     if (m.t === 'offerReply') { const o = G.offers[p.id]; if (!o || o.id !== m.id) return; delete G.offers[p.id]; const b = G.players.find(x => x.id === o.b), mine = p.opps.find(x => x.id === o.o);
-      if (m.accept && b && mine && canTrade && !this.bidding(mine)) { if (o.kind === 'buy' && b.cash >= o.cash && b.opps.length < RULES.SLOTS) { p.opps = p.opps.filter(x => x !== mine); b.opps.push(mine); p.cash += o.cash; b.cash -= o.cash; p.swaps++; b.swaps++; this.stat(p).trades++; this.log(p, `sold their ${mine.n} to ${b.name} for ${money(o.cash)}.`) } else if (o.kind === 'swap') { const t = b.opps.find(x => x.id === o.t); if (t) this.doSwap(p, mine, b, t) } }
+      if (m.accept && b && mine && canTrade && !this.bidding(mine)) { if (o.kind === 'buy' && b.cash >= o.cash && b.opps.length < slotsOf(G)) { p.opps = p.opps.filter(x => x !== mine); b.opps.push(mine); p.cash += o.cash; b.cash -= o.cash; p.swaps++; b.swaps++; this.stat(p).trades++; this.log(p, `sold their ${mine.n} to ${b.name} for ${money(o.cash)}.`) } else if (o.kind === 'swap') { const t = b.opps.find(x => x.id === o.t); if (t) this.doSwap(p, mine, b, t) } }
       this.changed(); return }
   }
   // How each person is playing, for the Game Master's players and analytics panels.
@@ -266,7 +305,7 @@ export class Game {
     this.headline(`FLASH SALE! ${d.n} in ${BY[s].d} for only ${money(d.price)}. First tap wins!`, 'FLASH SALE', { deal: { id: d.id, n: d.n, s, price: d.price, was: d.P0 } }); this.tellAll(`FLASH SALE: ${d.n} for ${money(d.price)}. Go!`);
     G.players.filter(p => p.bot).forEach(p => { p.buyAt = [...(p.buyAt || []), this.mLen() - G.left + ri(4, 9)] }); return d }
   addDeals(s, n, f, label) { const G = this.G, cards = shuf(CARDS.filter(c => c[1] === s)), out = [];
-    for (let i = 0; i < n; i++) { const c = cards[i % cards.length], price = Math.round(c[2] * (f ?? Math.pow(G.H[s] / 100, 1.2) * rnd(.92, 1.08)) / 100) * 100; const d = { id: nid(), n: c[0], s, P0: c[2], p0: c[3], price, owner: null, flash: !!label }; G.deals.push(d); out.push(d) } return out }
+    for (let i = 0; i < n; i++) { const d = this.deal(cards[i % cards.length], f); d.flash = !!label; G.deals.push(d); out.push(d) } return out }
   gmAction(a) { const G = this.G, live = G.phase !== 'lobby' && G.phase !== 'over', open = G.phase === 'tips' || G.phase === 'market', x = a.s && BY[a.s];
     const fail = t => ({ ok: false, t }), done = t => ({ ok: true, t });
     switch (a.t) {
@@ -295,6 +334,15 @@ export class Game {
       case 'windfall': { if (!live) return fail('Windfalls happen during the game'); const p = ranked(G).at(-1); p.cash += 6000; this.note(p, 'A distant aunt left you $6,000!'); this.headline(`${p.name} inherits $6,000 from a distant aunt. Never count them out!`, 'LUCKY BREAK'); return done(`Windfall to ${p.name}`) }
       case 'double': { if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); G.double = a.s; this.headline(`Double payday in ${x.d}! Every business there pays twice next quarter.`, 'CITY HALL'); return done('Double payday in ' + x.d) }
       case 'dial': { const d = DIALS[a.k]; if (!d) return fail('Unknown setting'); G[a.k] = +a.v; const label = (d.o.find(o => o[0] === +a.v) || [0, a.v])[1]; if (live) this.headline(`${d.n} changed to ${label}.`, 'GAME MASTER'); else this.changed(); return done(`${d.n}: ${label}`) }
+      case 'money': { const k = a.k, lim = MONEY[k], v = k === 'mkt' ? +a.v : Math.round(+a.v); if (!lim || k === 'stimulus') return fail('Unknown setting'); if (G.phase === 'over') return fail('The game is over');
+        if (k === 'mkt') { const o = lim.o.find(x => x[0] === v); if (!o) return fail('Unknown market size'); if (G.mkt === v) return fail('Already ' + o[1]); G.mkt = v; this.changed(); return done(`Market size: ${o[1]}${live ? ' from the next listings' : ''}`) }
+        if (!(v >= lim.lo && v <= lim.hi)) return fail(k === 'slots' ? `Pick ${lim.lo} to ${lim.hi} slots` : `Pick ${money(lim.lo)} to ${money(lim.hi)}`);
+        if (k === 'startCash') { if (G.phase !== 'lobby') return fail('Starting cash is set in the lobby. Send a stimulus check instead'); G.startCash = v; G.players.forEach(p => { p.cash = v; p.hist = [v] }); this.changed(); return done(`Everyone starts with ${money(v)}`) }
+        if (k === 'raise') { if (G.raise === v) return fail('Already ' + money(v)); G.raise = v; if (live) { this.headline(`Yearly savings are now ${money(v)}. Everyone gets it at the start of each new year.`, 'GAME MASTER'); this.tellAll(`Yearly savings: ${money(v)} from next year.`) } else this.changed(); return done(`Yearly savings: ${money(v)}`) }
+        if (k === 'slots') { const most = Math.max(0, ...G.players.map(p => p.opps.length)); if (v < most) return fail(`Someone already owns ${most}. Pick ${most} or more`); if (slotsOf(G) === v) return fail(`Already ${v} slots`); G.slots = v;
+          if (live) { this.headline(`Everyone can now own up to ${v} businesses.`, 'GAME MASTER'); this.tellAll(`You can now own up to ${v} businesses.`) } else this.changed(); return done(`${v} business slots`) } return fail('Unknown setting') }
+      case 'stimulus': { const v = Math.round(+a.v), lim = MONEY.stimulus; if (!live) return fail('Stimulus checks go out during the game'); if (!(v >= lim.lo && v <= lim.hi)) return fail(`Pick ${money(lim.lo)} to ${money(lim.hi)}`);
+        G.players.forEach(p => { p.cash += v }); this.headline(`Stimulus check! City Hall sends every player ${money(v)}.`, 'LUCKY BREAK'); this.tellAll(`Stimulus check: +${money(v)} cash.`); return done(`Everyone got ${money(v)}`) }
       case 'again': if (G.phase !== 'over') return fail('The game is still going'); this.resetLobby(); return done('New game ready. Everyone is back in the lobby');
       case 'newcode': { if (G.phase !== 'over' && G.phase !== 'lobby') return fail('Finish this game first'); if (!G.next) { let c; do c = Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[ri(0, 22)]).join(''); while (c === G.code); G.next = c; this.changed() } return done('Moving everyone to game ' + G.next) }
       case 'start': if (G.phase !== 'lobby') return fail('Already started'); if (!this.humans.length) return fail('Wait for at least one player'); this.start(); return done('Game started');
@@ -320,7 +368,7 @@ export class Game {
   }
   tick() { const G = this.G; if (G.paused || G.phase === 'lobby' || G.phase === 'over') return; const P = PACES[G.pace];
     G.left--;
-    if (G.phase === 'market') { const el = this.mLen() - G.left; if (G.flashQ && el >= 5) this.flashSale(G.flashQ); G.players.filter(p => p.bot).forEach(p => { if (p.buyAt && p.buyAt.includes(el)) this.botBuy(p, true) }) }
+    if (G.phase === 'market') { const el = this.mLen() - G.left; if (G.flashQ && el >= 5) this.flashSale(G.flashQ); if (!G.paused) this.wave(); G.players.filter(p => p.bot).forEach(p => { if (p.buyAt && p.buyAt.includes(el)) this.botBuy(p, true) }) }
     if (G.left <= 0) { if (G.phase === 'tips') return this.openMarket(); if (G.phase === 'market') return this.closeMarket(); if (G.phase === 'review') return this.nextYear();
       if (G.phase === 'year') { if (G.q < 4) { this.quarter(G.q); G.q++; G.left = P.quarter; return } return this.endYear() } }
   }
@@ -329,5 +377,5 @@ export class Game {
   snapshot() { const G = this.G, now = Date.now();
     const players = G.players.map(p => ({ id: p.id, name: p.name, color: p.color, bot: p.bot, tag: p.tag, cash: Math.round(p.cash), opps: p.opps.map(o => ({ ...o, earned: Math.round(o.earned) })), income: Math.round(p.income), yearIncome: Math.round(p.yearIncome), hist: p.hist.map(v => v == null ? null : Math.round(v)), ready: p.ready, online: p.bot || now - (p.seen || 0) < 15000, soldTip: !!p.soldTip, ask: p.bot ? this.tipAsk(p) : 0, swaps: p.swaps }));
     const priv = Object.fromEntries(this.humans.map(p => [p.id, { known: p.known, offer: G.offers[p.id] || null, swapsIn: G.swapsIn[p.id] || [], note: G.notes[p.id] || null }]));
-    return { t: 'state', code: G.code, seq: G.seq, phase: G.phase, year: G.year, years: G.years, pace: G.pace, times: { tips: this.T('tips'), market: this.T('market'), review: this.T('review') }, custom: !!(G.times && Object.keys(G.times).length), bots: G.bots, left: G.left, q: G.q, paused: G.paused, news: G.news, newsTag: G.newsTag || 'NEWS', rate: G.rate || 0, frozen: G.frozen || {}, double: G.double, crowdK: G.crowdK, volK: G.volK, costK: G.costK, raise: G.raise, swan: G.swan, H: G.H, startH: G.startH, move: G.move, scale: G.scale, deals: G.deals, players, log: G.log.slice(0, 16), popH: G.popH, pops: G.pops, popK: G.popK, report: G.report, final: G.final, flood: G.flood, next: G.next || null, alert: G.alert || null, priv } }
+    return { t: 'state', code: G.code, seq: G.seq, phase: G.phase, year: G.year, years: G.years, pace: G.pace, times: { tips: this.T('tips'), market: this.T('market'), review: this.T('review') }, custom: !!(G.times && Object.keys(G.times).length), bots: G.bots, left: G.left, q: G.q, paused: G.paused, news: G.news, newsTag: G.newsTag || 'NEWS', rate: G.rate || 0, frozen: G.frozen || {}, double: G.double, crowdK: G.crowdK, volK: G.volK, costK: G.costK, raise: G.raise ?? RULES.RAISE, startCash: G.startCash ?? RULES.START, slots: slotsOf(G), mkt: G.mkt || 1, swan: G.swan, H: G.H, startH: G.startH, move: G.move, scale: G.scale, deals: G.deals, players, log: G.log.slice(0, 16), popH: G.popH, pops: G.pops, popK: G.popK, report: G.report, final: G.final, flood: G.flood, next: G.next || null, alert: G.alert || null, priv } }
 }

@@ -1,4 +1,4 @@
-import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, TIMER_LIMITS, clock as fmt, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
+import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, TIMER_LIMITS, MONEY, slotsOf, clock as fmt, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
 import { connect, mode } from './net.js';
 import { toast, localNote, go } from './app.js';
 import { morph } from './dom.js';
@@ -39,6 +39,18 @@ export async function runGM(app, code, pin) {
       <p class="note" style="margin:10px 0 0;font-weight:600">Years</p>${yearsHTML()}<p class="note" style="margin:4px 0 0">You can add or remove years during the game too.</p>
       <div class="seg" style="margin-top:12px"><button class="sun" data-g="start" ${hs.length ? '' : 'disabled'}>Start the game</button></div>` }
 
+  // Starting cash (lobby), stimulus checks (during the game), yearly savings, business slots and market size.
+  function moneyHTML() { if (S.phase === 'over') return ''; const lobby = S.phase === 'lobby', k$ = v => v >= 1000 ? '$' + (v / 1000) + 'k' : money(v), slots = S.slots || RULES.SLOTS;
+    const head = t => `<p class="note" style="margin:12px 0 0;font-weight:600">${t}</p>`, tip = t => `<p class="note" style="margin:4px 0 0">${t}</p>`;
+    const row = (k, vals, f, g = 'money') => `<div class="seg">${vals.map(v => `<button class="${g === 'money' && +S[k] === v ? 'on' : ''}" data-g="${g}" data-k="${k}" data-v="${v}">${f(v)}</button>`).join('')}</div>`;
+    const custom = (k, ph, g = 'money') => `<div class="gmrow"><input type="number" inputmode="numeric" min="0" step="500" id="in-${k}" placeholder="${ph}" style="flex:1 1 160px"><button data-g="${g}" data-k="${k}" data-in="in-${k}">${g === 'stimulus' ? 'Send' : 'Set'}</button></div>`;
+    return `<section class="gmsec" style="--c:#2f9e44"><h2>Money and market</h2>
+      ${lobby ? `${head(`Starting cash · ${money(S.startCash)}`)}${row('startCash', MONEY.startCash.o, k$)}${custom('startCash', 'Any amount, like 75000')}${tip('Everyone in the lobby gets this now. Late joiners get it plus the savings they missed.')}`
+        : `${head('Stimulus check')}${tip(`Everyone started with ${money(S.startCash)}. Give every player more cash right now.`)}${row('stimulus', MONEY.stimulus.o, v => '+' + k$(v), 'stimulus')}${custom('stimulus', 'Any amount', 'stimulus')}`}
+      ${head(`Yearly savings · ${money(S.raise)}`)}${row('raise', MONEY.raise.o, k$)}${custom('raise', 'Any amount')}${tip(`Everyone gets this at the start of each new year${lobby ? '' : ', from the next one'}.`)}
+      ${head(`Business slots · ${slots}`)}${row('slots', MONEY.slots.o, v => v)}${tip('The most businesses one player can own. Districts make room for more when you raise it.')}
+      ${head('Market size')}<div class="seg">${MONEY.mkt.o.map(([v, l]) => `<button class="${(S.mkt || 1) === v ? 'on' : ''}" data-g="money" data-k="mkt" data-v="${v}">${l}</button>`).join('')}</div>${tip('The market already grows with the number of players and how much cash they hold. Big and Huge list even more, starting with the next listings.')}</section>` }
+
   // ---- Who's playing and how. Activity comes from the host as "seconds since", so phone and laptop clocks never need to agree. ----
   const ago = s => s == null ? 'no taps yet' : s < 10 ? 'just now' : s < 60 ? s + 's ago' : Math.floor(s / 60) + 'm ago';
   const stat = id => { const st = V && V.stats && V.stats[id]; if (!st) return null; return { ...st, idle: st.idle == null ? null : st.idle + Math.round((Date.now() - vAt) / 1000) } };
@@ -71,7 +83,7 @@ export async function runGM(app, code, pin) {
       <h3 class="gh">Net worth</h3>${ranked(S).map(p => `<div class="nwbar"><span>${esc(p.name)}${p.bot ? ' <small>cpu</small>' : ''}</span><div><i style="width:${Math.max(2, val(S, p) / max * 100)}%;background:${p.color}"></i></div><b>${money(val(S, p))}</b></div>`).join('')}
       ${busy.length ? `<h3 class="gh">Most crowded districts</h3>${busy.map(([x, n, c]) => `<div class="nwbar"><span>${x.d}</span><div><i style="width:${Math.min(100, n / c * 100)}%;background:${x.c}"></i></div><b>${n} / ${c}</b></div>`).join('')}` : ''}</section>` }
 
-  function render() { if (!S) return; const body = $('gbody'); if (body.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
+  function render() { if (!S) return; const body = $('gbody'); if (body.contains(document.activeElement) && ['SELECT', 'INPUT'].includes(document.activeElement.tagName)) return;
     const live = S.phase !== 'lobby' && S.phase !== 'over', mk = S.phase === 'market', r = ranked(S), lead = r[0], last = r.at(-1);
     const gp = $('gpause'); gp.hidden = !live; gp.textContent = S.paused ? '▶ Resume' : '⏸ Pause'; gp.className = S.paused ? 'sun' : '';
     $('gsub').textContent = `${S.paused ? 'PAUSED · ' : ''}${{ lobby: 'Lobby', tips: `Year ${S.year} · Tips and trades`, market: `Year ${S.year} · Market open`, year: `Year ${S.year} · Q${Math.max(1, S.q)}`, review: `Year ${S.year} · Results`, over: 'Game over' }[S.phase]} · City ${cityMood(S)}`;
@@ -80,6 +92,8 @@ export async function runGM(app, code, pin) {
     const x = BY[sel];
     morph(body, `${S.phase !== 'lobby' ? playersHTML() : ''}
     <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? overHTML() : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button></div><div class="seg">${[[15, '+15s'], [30, '+30s'], [60, '+1 min']].map(([v, l]) => `<button data-g="time" data-v="${v}" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>${l}</button>`).join('')}</div>${flowExtras()}`}</section>
+
+    ${moneyHTML()}
 
     <section class="gmsec" style="--c:#1fa35b"><h2>Central Bank</h2><p class="note">Easy money lifts prices and growth, real estate and tech most. Tight money raises running costs and cools the city.</p><div class="seg">${[-2, -1, 0, 1, 2].map(v => `<button class="${S.rate === v ? 'on' : ''}" data-g="rate" data-v="${v}">${STANCES[v].replace(' money', '')}</button>`).join('')}</div></section>
 
@@ -105,10 +119,12 @@ export async function runGM(app, code, pin) {
 
   app.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; const g = b.dataset.g;
     if (g === 'sel') { sel = b.dataset.s; render(); return }
-    const a = { t: g }; if (b.dataset.v != null) a.v = b.dataset.v; if (b.dataset.k) a.k = b.dataset.k; if (b.dataset.i) a.i = b.dataset.i;
+    const a = { t: g }; if (b.dataset.v != null) a.v = b.dataset.v;
+    if (b.dataset.in) { const inp = $(b.dataset.in), v = inp && inp.value.trim(); if (!v || !(+v >= 0)) { toast('Type an amount first'); return } a.v = v; inp.value = ''; inp.blur() } if (b.dataset.k) a.k = b.dataset.k; if (b.dataset.i) a.i = b.dataset.i;
     if (['permits', 'freeze', 'subsidy', 'tax', 'double', 'rumor'].includes(g)) a.s = sel; if (g === 'rumor') a.up = b.dataset.up === '1';
     if (g === 'event') a.i = ev; if (g === 'flash') a.s = flashS;
     act(a) });
+  app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.gmrow input')) { e.preventDefault(); e.target.nextElementSibling.click() } });
   app.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; if (s.dataset.sel === 'ev') ev = s.value; else flashS = s.value; s.blur() });
   setInterval(() => { const t = $('gtime'); if (t) t.textContent = clock() }, 250);
   if (!pin) { bad = true; askPin(''); return }

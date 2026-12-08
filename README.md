@@ -1,6 +1,6 @@
 # Investment Life · Neo Harbor
 
-A party game for 2 to 14 players. A laptop runs the game on the big screen and everyone plays on their phone. You can add up to 5 computer players (none by default). It takes about 30 minutes.
+A party game for 2 to 20 players. A laptop runs the game on the big screen and everyone plays on their phone. You can add up to 5 computer players (none by default). It takes about 30 minutes.
 
 No build step. It's plain HTML, CSS and JavaScript modules plus two vendored libraries:
 - `vendor/supabase.js` (Supabase JS v2, used for realtime)
@@ -35,7 +35,7 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 1. On the TV laptop, open the site and click **Host a new game**.
 2. Share **only that browser window** in Zoom (not your whole screen), so the host controls stay private.
 3. Players scan the QR code or go to the site and type the 4-letter code.
-4. In the lobby, pick the pace (20, 30 or 40 minutes), the number of computer players (default: none) and the number of years, then press Start. You can also do this from the host controls.
+4. In the lobby, pick the pace (20, 30 or 40 minutes), the number of computer players (default: none), starting cash, yearly savings, business slots and the number of years, then press Start. You can also do this from the host controls.
 5. Each year runs automatically:
    - tips and trades (timed);
    - deal market (timed);
@@ -48,6 +48,9 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 - **Bidding:** the first buyer holds a business, but anyone can outbid them by $1,000 (or with all their remaining cash) until the market closes. The outbid player gets their money back. Bids can't be taken back. A bid in the last 15 seconds holds the clock at 15 so others can answer.
 - **Play again:** at Game over, use "Play again with the same players" or "New game code" on the big screen or in Host controls. Phones follow automatically.
 - **Longer or shorter games:** a game runs 2 to 10 years. During the game, Host controls → Game flow has a Game length stepper (it can't go below the current year) and the pace. At Game over, "Keep playing" adds bonus years and everyone carries on with their money and businesses.
+- **Money and market:** each player starts with $20,000, saves $5,000 a year and can own up to 8 businesses by default. All three can be changed (see Host controls). The market grows with the number of players and with how much cash and how many open slots they have, so a rich start lists more businesses. When slots go up, districts make room for more businesses before they get crowded.
+- **Big businesses:** from year 3 (or year 1 when players start with $40,000 or more on average), big businesses from $30,000 to $80,000 join the market. A popup announces them the first time. There are more of them when players hold a lot of spare cash.
+- **Second wave:** if the market almost sells out in its first half while players still have cash and open slots, fresh listings drop once that year.
 - **Round timers:** in Host controls (lobby or Game flow), set how long Tips and trades, the Deal market and Results last, from 15 seconds up to 10 minutes. Changes start with the next round, and a round still ends early once everyone taps "I'm done". Picking a pace resets them. During a round, +15s, +30s or +1 min adds time to the clock.
 
 ## Host controls (Game Master)
@@ -59,6 +62,12 @@ To use your phone instead, open "Use these controls on your phone" at the bottom
 Each move shows on the big screen as breaking news. From the controls you can:
 
 - **Setup (lobby):** pace, computer players, years, and start the game. Years and pace can also change during the game.
+- **Money and market:**
+  - starting cash in the lobby: presets from $10k to $100k, or type any amount; everyone already in the lobby gets it right away;
+  - during the game, a stimulus check gives every player more cash right now;
+  - yearly savings, presets or any amount, any time; it applies from the next year;
+  - business slots (5, 8, 10 or 12), any time but never below what someone already owns;
+  - market size: Normal, Big or Huge, applied from the next listings.
 - **Game flow:** pause, resume, skip to the next phase or add 15 seconds.
 - **Central Bank:** set the stance from very tight to very easy. Easy money lifts prices and growth, most of all in real estate, tech and crypto, and lowers running costs. Tight money does the reverse.
 - **City Hall** (pick a district):
@@ -71,7 +80,7 @@ Each move shows on the big screen as breaking news. From the controls you can:
 - **Flash sale:** drop one business at 40% off while the market is open.
 - **Scenarios:** Boom Times, Recession, Gold Rush, Crypto Winter or Tourist Season.
 - **Twists:** audit the leader (they pay up to 10% of their net worth from cash), or give a $6,000 windfall to last place.
-- **Difficulty dials:** crowding, market swings, running costs and yearly savings.
+- **Difficulty dials:** crowding, market swings and running costs.
 - **God view:** this year's coming events, everyone's secret tips and full standings.
 
 ## Local testing without Supabase
