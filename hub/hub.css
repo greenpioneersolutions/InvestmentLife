@@ -1,0 +1,31 @@
+/* The hub: a shelf of game boxes, each in its game's own colors. Bowlby One for box names, Inter for the rest. */
+:root{--wood:#b07a45;--wood2:#8a5a2e;--display:"Bowlby One",Inter,sans-serif}
+h1{font:400 clamp(44px,7vw,72px)/1 var(--display);letter-spacing:-.01em}
+.hb-hero{max-width:1300px;margin:0 auto;padding:clamp(24px,4vw,48px) max(5vw,16px) 12px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px;align-items:center}
+@media(max-width:860px){.hb-hero{grid-template-columns:minmax(0,1fr)}}
+.hb-lead{font-size:19px;max-width:56ch}
+.hb-how{padding-left:22px;color:var(--mut)}.hb-how li{margin:4px 0}.hb-how b{color:var(--ink)}
+.hb-join{background:var(--pan);border-radius:18px;padding:20px;box-shadow:0 8px 0 var(--line)}
+.hb-join h2{font:400 26px var(--display)}
+.hb-plans{max-width:1300px;margin:8px auto 0;padding:0 max(5vw,16px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media(max-width:860px){.hb-plans{grid-template-columns:minmax(0,1fr)}}
+.hb-plan{background:var(--pan);border-radius:14px;padding:12px 16px}.hb-plan b{display:block}.hb-plan span{font-size:14px;color:var(--mut)}
+.hb-filters{display:flex;gap:8px;flex-wrap:wrap;max-width:1300px;margin:20px auto 0;padding:0 max(5vw,16px)}
+.hb-filters button{border-radius:99px;min-height:40px}
+.hb-shelf{max-width:1300px;margin:16px auto 0;padding:0 max(5vw,16px) 12px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px 18px}
+@media(max-width:1000px){.hb-shelf{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.hb-shelf{grid-template-columns:minmax(0,1fr)}}
+.hb-box{border-radius:10px 10px 4px 4px;overflow:hidden;display:flex;flex-direction:column;background:var(--bg);box-shadow:0 10px 0 var(--wood2),0 14px 22px rgba(0,0,0,.18);transition:transform .2s}
+.hb-box:hover{transform:translateY(-4px)}
+.hb-art{display:flex;flex-direction:column;justify-content:space-between;gap:10px;min-height:170px;padding:18px 18px 14px;background:var(--c);color:var(--bi);border-bottom:10px solid var(--a);text-decoration:none}
+.hb-art h2{font:400 30px/1 var(--display);margin:0}
+.hb-art p{margin:6px 0 0;font-size:15px;opacity:.95}
+.hb-chips{display:flex;flex-wrap:wrap;gap:6px}
+.hb-chips span{font-size:12px;font-weight:700;padding:3px 9px;border-radius:99px;background:rgba(255,255,255,.22);white-space:nowrap}
+.hb-info{padding:12px 18px 16px;display:grid;gap:8px;flex:1;align-content:start}
+.hb-info p{margin:0;font-size:14px}
+.hb-acts{display:flex;gap:12px;align-items:center;margin-top:auto;padding-top:4px}
+.hb-go{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;font-weight:700;text-decoration:none;background:var(--ink);color:var(--bg);padding:0 22px}
+.hb-demo{font-size:14px;color:var(--mut)}
+.hb-plank{max-width:1300px;margin:0 auto;height:16px;background:linear-gradient(var(--wood),var(--wood2));border-radius:3px}
+.hb-foot{max-width:1300px;margin:24px auto 40px;padding:0 max(5vw,16px);color:var(--mut);font-size:14px}

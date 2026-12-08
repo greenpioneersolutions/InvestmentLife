@@ -11,7 +11,7 @@ const q = new URLSearchParams(location.search);
 const HEART = 2500;      // host re-sends state at least this often
 const ONLINE = 12000;    // a phone that hasn't said hi for this long shows as away
 const GONE = 12000;      // a phone that hasn't heard the host for this long shows "Waiting for the big screen"
-const LISTEN = 2500;     // a new host screen listens this long for another screen already running the game
+const LISTEN = 3000;     // a new host screen listens this long for another screen already running the game
 const BRIEF = 30000;     // host back within this: carry straight on. Longer: come back paused.
 const $ = id => document.getElementById(id);
 const local = () => mode() === 'local' && q.has('local');
@@ -84,7 +84,8 @@ async function runHost(game, app, code) {
   try { const s = JSON.parse(localStorage.getItem(saveKey) || 'null'); if (s && s.R && s.R.game === game.id) saved = s } catch (e) { }
   app.innerHTML = `${localNote()}<div class="kwait"><p class="mut">Starting game ${esc(code)}…</p></div>`;
   net = await connect('tg-' + code, onMsg, s => { status = s; paint() }, { worker: true });
-  // Listen for another screen already running this game before taking charge.
+  // Ask, then listen, for another screen already running this game before taking charge.
+  net.send({ t: 'who' }); setTimeout(() => net.send({ t: 'who' }), 1200);
   await new Promise(r => setTimeout(r, LISTEN));
   if (other) { overlay('busy'); return }
   const pin = sessionStorage.getItem('tg-pin-' + code);
@@ -175,7 +176,8 @@ async function runHost(game, app, code) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 's' && m.code === code && m.hid !== hid) {
       seenLease = Math.max(seenLease, m.lease || 0);
-      if (active) { if ((m.lease || 0) > lease) standDown() } else if (!other) other = m.hid;
+      // Only a screen running this same room (same host key, so it came in with the PIN or this browser's save) can take over.
+      if (active) { if ((m.lease || 0) > lease && m.hk && m.hk.x === R.hk.pub.x) standDown() } else if (!other) other = m.hid;
       return;
     }
     if (m.t === 'flush') { if (!active) return; const ok = String(m.pin) === String(R.pin); if (ok) { save(true); if (dbOn()) await saveDb(); } net.send({ t: 'flushed', to: m.hid, ok, lease }); return }
@@ -247,6 +249,7 @@ async function runHost(game, app, code) {
     app.innerHTML = `${localNote()}<header class="kbar"><div class="kname">${esc(game.name)}</div><div class="kjoin" id="kjoin"></div><div class="kclock" id="kclock"></div><div class="kbtns" id="kbtns"></div></header>
       <main class="kstage" id="kstage"></main><div class="kmenu" id="kmenu" hidden></div><div class="kover" id="kover" hidden></div>`;
     app.addEventListener('click', e => {
+      if (e.target.id === 'kmenu') { menu = false; paint(); return }
       const h = e.target.closest('[data-h]'); if (h) { if (h.dataset.h === 'kick') kick(h.dataset.pid); else hostDo(h.dataset.h); paint(); return }
       const b = e.target.closest('[data-hact]'); if (b && !b.disabled && R.phase === 'play' && R.S && !R.paused) { const a = { ...b.dataset, type: b.dataset.hact }; delete a.hact; safe(() => game.act(R.S, '@host', a, ctx())); bump(); paint() }
     });
@@ -334,8 +337,11 @@ async function runPhone(game, app, code) {
     if (!m || typeof m !== 'object') return;
     if (m.t === 'no' && m.to === pid) { rejected = m.why || 'no'; paint(); return }
     if (m.t !== 's' || m.code !== code || m.g !== game.id) return;
-    if ((m.lease || 0) < curLease) return;
+    // Stick with our room: ignore a different room on the same code while ours is alive.
+    if (hk && m.hk && m.hk.x !== hkX && Date.now() - lastHost < GONE) return;
+    if ((m.lease || 0) < curLease && !(hk && m.hk && m.hk.x !== hkX)) return;
     if (m.hid === curHid && m.seq < curSeq) return;
+    if (hk && m.hk && m.hk.x !== hkX) { me = undefined; curSeq = -1 }
     curLease = m.lease || 0; curHid = m.hid; curSeq = m.seq; lastHost = Date.now();
     if (!hk || m.hk.x !== hkX) { hk = m.hk; hkX = hk.x; aes = await sharedKey(mk.priv, hk); if (!rejected) hi() }
     P = m.pub; tAt = Date.now();

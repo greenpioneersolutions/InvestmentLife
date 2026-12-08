@@ -3,17 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Investment Life · Neo Harbor</title>
+<title>Team Games</title>
+<script>
+// Old Investment Life links (?host= ?play= ?gm= ?join=) now live at games/investment-life/.
+(function () { var q = new URLSearchParams(location.search); if (q.has('host') || q.has('play') || q.has('gm') || q.has('join')) location.replace('games/investment-life/' + location.search + location.hash) })();
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Inter:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="shared/kit.css">
+<link rel="stylesheet" href="hub/hub.css">
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 </head>
 <body>
 <div id="app"></div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
-<div class="conf" id="conf"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="hub/hub.js"></script>
 </body>
 </html>
