@@ -33,7 +33,8 @@ function syncNode(o, n) {
   }
   syncChildren(o, n);
   if (o.tagName === 'SELECT' && document.activeElement !== o) {
+    // Follow the HTML only when it marks a choice; otherwise keep what the person picked.
     const s = [...o.options].find(x => x.hasAttribute('selected'));
-    o.value = s ? s.value : (o.options[0] ? o.options[0].value : '');
+    if (s) o.value = s.value;
   }
 }

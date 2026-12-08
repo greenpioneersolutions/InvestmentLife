@@ -101,3 +101,4 @@ body.kpausedbody .kstage.phone [data-act],body.kpausedbody .kstage.phone form[da
 .log li{padding:4px 0;border-bottom:1px solid var(--line)}
 .huge{font:800 clamp(40px,7vw,88px)/1 var(--display)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.khost .toasts{left:auto;right:18px;transform:none;width:280px}.khost .toasts div{font-size:14px;padding:8px 12px;opacity:.92}

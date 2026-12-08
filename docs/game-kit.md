@@ -92,7 +92,7 @@ Views return HTML strings. The kit redraws them in place (`shared/dom.js` morph)
 - `<button data-act="vote" data-target="p3">` on a phone sends `{type: 'vote', target: 'p3'}`. All `data-*` values arrive as **strings**.
 - `<form data-act="clue"><input name="word"><button>Send</button></form>` sends `{type: 'clue', word: '...'}` and clears the form. Add `data-keep` to keep the text.
 - `<input type="range" data-live="dial">` sends `{type: 'dial', value}` as it moves (throttled).
-- `<button data-ui="tab" data-v="rules">` changes `c.ui.tab` on that phone only, then redraws. Without `data-v` it toggles. Use it for tabs, selecting before confirming, and so on. A button can have both `data-ui` and `data-act`.
+- `<button data-ui="tab" data-v="rules">` changes `c.ui.tab` on that phone only, then redraws. Without `data-v` it toggles. Use it for tabs, selecting before confirming, and so on. A button can have both `data-ui` and `data-act`. `data-ui` and `data-v` are not sent with the action, so name action fields something else (`data-choice`, `data-n`).
 - On the big screen, `<button data-hact="next">` calls `act(S, '@host', {type: 'next'})`. Use it for "Next round" moments the room controls together. Keep big-screen buttons few and large.
 
 Phone buttons are disabled automatically while the game is paused or the big screen is away. Validate every action in `act`: check the phase, the player's role, and whether they already acted. Ignore anything invalid.

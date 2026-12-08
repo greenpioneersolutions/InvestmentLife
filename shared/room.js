@@ -73,6 +73,7 @@ function landing(game, app) {
 // ---------------------------------------------------------------- big screen (host)
 async function runHost(game, app, code) {
   const hid = rid(), saveKey = 'tg-host-' + code;
+  document.body.classList.add('khost');
   let R = null, lease = 0, seenLease = 0, active = false, net = null, status = 'connecting', other = null;
   let dirty = true, lastSent = 0, sending = false, lastSaved = -1, lastSaveAt = 0, dbSeq = -1, dbAt = 0, dbBusy = false, stopClock = () => { };
   let menu = false, flushWait = null, endSure = false;
@@ -232,7 +233,7 @@ async function runHost(game, app, code) {
     if (a === 'pause' && R.phase === 'play') { R.paused = true; if (R.t && !R.t.paused) R.t = { paused: true, left: Math.max(0, R.t.end - now), total: R.t.total }; bump(); return }
     if (a === 'resume') { R.paused = false; if (R.t && R.t.paused) R.t = { end: now + R.t.left, total: R.t.total }; bump(); return }
     if (a === 'add' && R.t) { if (R.t.paused) R.t.left += 30000; else R.t.end += 30000; R.t.total += 30000; bump(); return }
-    if (a === 'skip' && R.phase === 'play') { if (R.t) { R.t = null; safe(() => game.timeout && game.timeout(R.S, ctx())) } else safe(() => game.skip && game.skip(R.S, ctx())); bump(); return }
+    if (a === 'skip' && R.phase === 'play') { menu = false; if (R.t) { R.t = null; safe(() => game.timeout && game.timeout(R.S, ctx())) } else safe(() => game.skip && game.skip(R.S, ctx())); bump(); return }
     if (a === 'menu') { menu = !menu; paint(); return }
     if (a === 'end') { if (!confirmEnd()) return; active = false; stopClock(); localStorage.removeItem(saveKey); location.href = pageURL({}); return }
   }
