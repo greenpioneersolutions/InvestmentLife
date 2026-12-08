@@ -1,0 +1,103 @@
+/* Party kit styles: the lobby, bars, menus and the basic pieces every game can use.
+   A game themes these through --bg --ink --mut --pan --line --acc --acc-ink --acc2 --display (set from game.theme). */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111316);--ink:light-dark(#16181c,#eef0f3);--mut:light-dark(#5d636c,#a2a9b2);--pan:light-dark(#f2f3f5,#1b1d21);--line:light-dark(#d9dce1,#30333a);--acc:#2369d1;--acc-ink:#fff;--acc2:#e0392b;--ok:#1d8a4e;--bad:#d4332a;--gold:#c98a00;--display:Inter,system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,h3{font-family:var(--display);line-height:1.1;margin:0 0 .4em;letter-spacing:-.01em}
+h1{font-size:clamp(34px,6vw,60px)}h2{font-size:24px}h3{font-size:18px}
+p{margin:.4em 0}
+a{color:inherit}
+button,.kbtnlink{font:600 15px/1.1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+button.go{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+button.alt{background:var(--acc2);border-color:var(--acc2);color:#fff}
+button.danger{border-color:var(--bad);color:var(--bad)}
+button.big{min-height:56px;font-size:18px;padding:0 22px;border-radius:12px}
+button.wide{width:100%}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{font:500 16px Inter,system-ui,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:80px;resize:vertical}
+input[type=range]{padding:0;min-height:36px;accent-color:var(--acc)}
+.mut{color:var(--mut)}
+.note{color:var(--mut);font-size:14px}
+.krow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.krow>input{flex:1}
+.kbtnrow{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.kfield{display:grid;gap:4px;font-weight:600;font-size:14px;margin:8px 0}
+.kcode{text-transform:uppercase;letter-spacing:.2em;font-weight:800;font-size:22px}
+.kpanel{background:var(--pan);border-radius:16px;padding:18px}
+.kbig{font:800 34px/1.1 var(--display);margin:.2em 0}
+.kbanner{background:#fff3bf;color:#5c4400;padding:8px 14px;font-size:14px;text-align:center}
+.kwait{text-align:center;padding:28px 8px}
+.kdetails summary{cursor:pointer;font-weight:600;margin-top:12px}
+.krules{padding-left:22px;margin:8px 0}.krules li{margin:5px 0}
+
+/* landing */
+.khero{max-width:1100px;margin:0 auto;padding:clamp(20px,4vw,44px) max(4vw,16px) 8px}
+.khero p{font-size:18px;max-width:60ch}
+.kback{color:var(--mut);font-size:14px;text-decoration:none;display:inline-block;margin-bottom:12px}
+.kland{max-width:1100px;margin:0 auto;padding:12px max(4vw,16px) 40px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.kland .krulesbox{grid-column:1/-1}
+@media(max-width:760px){.kland{grid-template-columns:minmax(0,1fr)}}
+
+/* bars */
+.kbar{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap;padding:10px max(2vw,14px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:20}
+.kname{font:800 22px/1 var(--display);margin-right:auto}
+.kbar.phone .kname{font-size:17px}
+.kjoin{font-size:15px}
+.kcodechip{font:800 20px/1 Inter,sans-serif;letter-spacing:.15em;background:var(--ink);color:var(--bg);padding:4px 10px;border-radius:8px}
+.kclock{display:flex;gap:8px;align-items:center}
+.ktimer{font:800 28px/1 Inter,sans-serif;font-variant-numeric:tabular-nums;padding:2px 10px;border-radius:8px;background:var(--pan)}
+.kbar.phone .ktimer{font-size:20px}
+.ktimer.low{background:var(--bad);color:#fff;animation:kpulse 1s infinite}
+@keyframes kpulse{50%{opacity:.7}}
+.kpaused{font-weight:800;color:var(--gold)}
+.kwarn{font-weight:700;color:var(--bad);font-size:14px}
+.kbtns{display:flex;gap:8px;flex-wrap:wrap}
+.kstage{padding:16px max(2vw,14px) 32px;max-width:1600px;margin:0 auto}
+.kstage.phone{max-width:600px;padding:12px 14px 40px}
+.kp{--pc:#888;display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:15px;padding:4px 6px 4px 12px;border-radius:99px;background:var(--pc);color:#fff}
+.kme .kp{padding-right:12px}
+.kp.off{opacity:.45}
+.kx{min-height:26px;width:26px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.25);color:#fff;font-size:16px;line-height:1}
+.kplayers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 14px}
+
+/* lobby on the big screen */
+.klobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:24px;align-items:start}
+@media(max-width:860px){.klobby{grid-template-columns:minmax(0,1fr)}}
+.kjoinbox{text-align:center;background:var(--pan);border-radius:20px;padding:24px}
+.kbigcode{font:800 clamp(64px,10vw,120px)/1 Inter,sans-serif;letter-spacing:.12em;color:var(--acc)}
+.kqr{width:min(260px,70%);margin:16px auto;background:#fff;padding:12px;border-radius:12px}
+.kqr svg{display:block;width:100%;height:auto}
+.kqr.small{width:160px;margin:12px 0}
+.kurl{font-weight:700;font-size:18px;word-break:break-all}
+.kopts{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin-bottom:12px}
+
+/* menus and overlays */
+.kmenu{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:40;display:grid;place-items:start center;padding:60px 14px;overflow:auto}
+.kmenupanel{max-width:620px;width:100%;background:var(--bg);box-shadow:0 20px 50px rgba(0,0,0,.35)}
+.kover{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:grid;place-items:center;padding:16px}
+.kover .kpanel{max-width:520px;background:var(--bg)}
+.kgone{display:grid;gap:2px;background:#fff3bf;color:#5c4400;border-radius:12px;padding:10px 14px;margin-bottom:12px}
+body.khostgone .kstage [data-act],body.khostgone .kstage form[data-act] button{opacity:.45;pointer-events:none}
+body.kpausedbody .kstage.phone [data-act],body.kpausedbody .kstage.phone form[data-act] button{opacity:.45;pointer-events:none}
+.toasts{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);display:grid;gap:8px;z-index:60;width:min(92vw,420px)}
+.toasts div{background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.25);animation:kin .2s ease-out}
+@keyframes kin{from{transform:translateY(8px);opacity:0}}
+
+/* handy pieces for games */
+.card{background:var(--pan);border-radius:14px;padding:14px 16px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media(max-width:700px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
+.stack{display:grid;gap:10px}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--pan)}
+.who{--pc:#888;font-weight:700;color:var(--pc)}
+.dot{--pc:#888;display:inline-block;width:.8em;height:.8em;border-radius:50%;background:var(--pc);vertical-align:-.05em;margin-right:4px}
+.log{list-style:none;padding:0;margin:0;font-size:15px;display:grid;gap:4px}
+.log li{padding:4px 0;border-bottom:1px solid var(--line)}
+.huge{font:800 clamp(40px,7vw,88px)/1 var(--display)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

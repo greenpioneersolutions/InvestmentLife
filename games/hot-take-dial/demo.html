@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hot Take Dial</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700;800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE occasion: loud, opinionated, everyone arguing about where a hot take lands
+   IDEA an old radio tuning dial: two opposite ideas at each end, one hidden frequency to find
+   PICTURE a big half-circle dial with a needle you drag, the scoring wedge revealed after the guess
+   COLOUR sunny orange field, cream dial face, deep plum ink, teal and pink scoring wedges
+   TYPE Rubik for the dial and headings + Inter for text
+   LAYOUT laptop: dial left large, round card right. phone: card, dial, buttons */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141016);--ink:light-dark(#24142b,#f1eaf3);--mut:light-dark(#6a5b70,#b3a5b8);--field:#ff8a3d;--face:#fff6e8;--plum:#3d1a4a;--w4:#e8467c;--w3:#ff9f43;--w2:#3bb7a9;--pan:light-dark(#f6f1f7,#1e1822);--line:light-dark(#e1d6e4,#3a2f40)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Rubik,Inter,sans-serif;margin:0;line-height:1.05}
+button,input{font:600 15px/1.1 Inter,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+button{padding:0 16px;cursor:pointer}input{padding:0 12px;font-size:16px;font-weight:500}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--w4);outline-offset:2px}
+button.go{background:var(--plum);border-color:var(--plum);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font-size:44px;font-weight:800}.top a{color:var(--mut);font-size:14px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.modes{display:flex;gap:8px;flex-wrap:wrap;padding:12px max(4vw,16px) 0;max-width:1360px;margin:0 auto}
+.modes button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding:16px max(4vw,16px) 32px;max-width:1360px;margin:0 auto}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}.main>.side{order:-1}}
+.stage{background:var(--field);border-radius:22px;padding:18px 18px 22px;color:#2a0f35}
+.ends{display:flex;justify-content:space-between;gap:12px;font:800 clamp(16px,2.4vw,24px)/1.1 Rubik,sans-serif;margin-bottom:6px}
+.ends span:last-child{text-align:right}
+.ends span{max-width:45%}
+.dial{width:100%;display:block;touch-action:none;cursor:grab}
+.dial:active{cursor:grabbing}
+.clue{background:#2a0f35;color:#fff;border-radius:14px;padding:10px 16px;font:700 clamp(18px,2.6vw,26px)/1.2 Rubik,sans-serif;text-align:center;margin-top:10px}
+.clue small{display:block;font:500 13px Inter,sans-serif;opacity:.75;margin-bottom:2px}
+</style>
+<header class="top">
+  <div><h1>Hot Take Dial</h1><p class="sub">Read your teammate's mind on a spectrum. Inspired by Wavelength. Great in a room, fine on Zoom.</p></div>
+  <a href="./">Back to the game</a>
+</header>
+<div class="modes"><button data-m="solo" class="on">Practice: guess the hot take</button><button data-m="team">Team mode for the event</button></div>
+<main class="main">
+  <section class="stage">
+    <div class="ends"><span id="left"></span><span id="right"></span></div>
+    <svg class="dial" id="dial" viewBox="0 0 500 290" role="img" aria-label="Spectrum dial"></svg>
+    <div class="clue" id="clueBox"></div>
+  </section>
+  <style>
+  .card{background:var(--pan);border-radius:14px;padding:18px;border-top:6px solid var(--plum)}
+  .card h2{font-size:28px;margin-bottom:6px}
+  .note{color:var(--mut);font-size:14px}
+  .how{padding-left:20px;margin:8px 0}.how li{margin:4px 0}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .score{display:flex;gap:16px;margin:8px 0}
+  .score div{font-size:13px;color:var(--mut)}.score b{display:block;font:800 30px Rubik,sans-serif;color:var(--ink)}
+  .pts{font:800 44px Rubik,sans-serif}
+  .row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1 1 180px}
+  </style>
+  <section class="side"><div class="card" id="card" aria-live="polite"></div></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SOLO=[['Legacy','Cutting edge','jQuery',32],['Easy to review','Nightmare to review','A 3,000 line PR called "misc fixes"',172],['Bad idea on a Friday','Great idea on a Friday','Database migration at 4:55 PM',8],['Overengineered','Underengineered','Microservices for a to-do app',14],['Junior task','Principal level task','Rename a variable',12],['Tiny bug','Sev 1','Typo on the 404 page',22],['Overrated tech','Underrated tech','Blockchain',24],['Fad','Timeless','Vim',166],['Useless meeting','Essential meeting','A demo where it actually works',140],['Ugly UI','Beautiful UI','A form with 40 required fields',30]];
+const PAIRS=[['Legacy','Cutting edge'],['Overrated','Underrated'],['Easy to review','Nightmare to review'],['Junior task','Principal level task'],['Tiny bug','Sev 1'],['Useless meeting','Essential meeting'],['Ugly UI','Beautiful UI'],['Fad','Timeless'],['Bad on a Friday','Fine on a Friday'],['Boring tech','Exciting tech'],['Should be a Slack message','Should be a meeting'],['Hard to name','Easy to name'],['Cheap','Expensive'],['Underengineered','Overengineered'],['Loved by designers','Loved by engineers'],['Quick fix','Total rewrite']];
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let mode='solo',S;
+const CX=250,CY=260,R=220;
+const pt=(v,r=R)=>{const t=Math.PI-v*Math.PI/180;return [CX+r*Math.cos(t),CY-r*Math.sin(t)]};
+function wedge(a,b,col){a=Math.max(0,a);b=Math.min(180,b);if(b<=a)return '';const [x1,y1]=pt(a),[x2,y2]=pt(b);return `<path d="M${CX} ${CY} L${x1} ${y1} A${R} ${R} 0 0 1 ${x2} ${y2} Z" fill="${col}"/>`}
+function scoreFor(n,t){const d=Math.abs(n-t);return d<=4?4:d<=12?3:d<=20?2:0}
+function draw(){const s=S,show=s.reveal||s.peek;let g=`<path d="M${CX-R} ${CY} A${R} ${R} 0 0 1 ${CX+R} ${CY} Z" fill="#fff6e8" stroke="#2a0f35" stroke-width="4"/>`;
+  if(show){const t=s.target;g+=wedge(t-20,t-12,'#3bb7a9')+wedge(t-12,t-4,'#ff9f43')+wedge(t-4,t+4,'#e8467c')+wedge(t+4,t+12,'#ff9f43')+wedge(t+12,t+20,'#3bb7a9');
+    [[-16,2],[-8,3],[0,4],[8,3],[16,2]].forEach(([o,p])=>{const v=t+o;if(v>=2&&v<=178){const [x,y]=pt(v,R-26);g+=`<text x="${x}" y="${y+6}" text-anchor="middle" font-family="Rubik" font-weight="800" font-size="18" fill="#2a0f35">${p}</text>`}})}
+  else g+=`<path d="M${CX-R+14} ${CY} A${R-14} ${R-14} 0 0 1 ${CX+R-14} ${CY} Z" fill="#2a0f35" opacity=".08"/>`;
+  for(let v=0;v<=180;v+=10){const [x1,y1]=pt(v,R),[x2,y2]=pt(v,R-(v%30?8:16));g+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#2a0f35" stroke-width="${v%30?1.5:3}"/>`}
+  const [nx,ny]=pt(s.needle,R-34);g+=`<line x1="${CX}" y1="${CY}" x2="${nx}" y2="${ny}" stroke="#2a0f35" stroke-width="8" stroke-linecap="round"/><circle cx="${CX}" cy="${CY}" r="18" fill="#2a0f35"/><circle cx="${CX}" cy="${CY}" r="7" fill="#ff8a3d"/>`;
+  if(!show&&!s.locked)g+=`<text x="${CX}" y="${CY-60}" text-anchor="middle" font-family="Inter" font-weight="600" font-size="15" fill="#2a0f35" opacity=".6">Drag the needle</text>`;
+  $('dial').innerHTML=g;$('left').textContent=s.l;$('right').textContent=s.r;
+  $('clueBox').innerHTML=s.clue?`<small>The Psychic's clue</small>${esc(s.clue)}`:`<small>The Psychic's clue</small>waiting...`}
+function soloRound(i){const [l,r,clue,t]=SOLO[i%SOLO.length];S={l,r,clue,target:t,needle:90,reveal:false,locked:false,i,total:S?S.total:0,played:S?S.played:0}}
+function teamRound(){const [l,r]=PAIRS[Math.floor(Math.random()*PAIRS.length)];S={l,r,clue:'',target:8+Math.floor(Math.random()*164),needle:90,reveal:false,peek:false,step:'psychic',call:null,scores:S&&S.scores?S.scores:{a:0,b:0},team:S&&S.team?S.team:'a'}}
+function card(){const c=$('card');
+  if(mode==='solo'){if(!S.reveal){c.innerHTML=`<h2>Where does it land?</h2><p>The Psychic saw a hidden target on the dial and said <b>${esc(S.clue)}</b>. Drag the needle to where you think the target is.</p><div class="btns"><button class="go" data-a="lock">Lock in</button></div><details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">How a round goes</summary><ol class="how"><li>The Psychic secretly sees where the target sits between two opposites.</li><li>They say one clue that lands at that spot.</li><li>Their team argues and turns the dial.</li><li>The other team guesses if the target is left or right of the needle for a bonus point.</li></ol></details><div class="score"><div>Round<b>${S.played+1}</b></div><div>Your points<b>${S.total}</b></div></div>`}
+    else{const p=scoreFor(S.needle,S.target);c.innerHTML=`<h2>${p===4?'Bullseye':p?'Close':'Way off'}</h2><div class="pts">+${p}</div><p class="note">The target was at ${S.target<60?'the '+esc(S.l)+' side':S.target>120?'the '+esc(S.r)+' side':'the middle'}. Most teams argue about this one for a full minute.</p><div class="score"><div>Rounds<b>${S.played}</b></div><div>Your points<b>${S.total}</b></div></div><div class="btns"><button class="go" data-a="nextSolo">Next hot take</button></div>`}}
+  else{const T=S.team==='a'?'Team A':'Team B',O=S.team==='a'?'Team B':'Team A';
+    const sc=`<div class="score"><div>Team A<b>${S.scores.a}</b></div><div>Team B<b>${S.scores.b}</b></div></div>`;
+    if(S.step==='psychic')c.innerHTML=`<h2>${T}: the Psychic</h2><p>Everyone else looks away. The Psychic presses and holds to see the target.</p><div class="btns"><button class="go" id="peek">Press and hold to peek</button></div><div class="row" style="margin-top:12px"><input id="clueIn" placeholder="Type your clue" aria-label="Clue" maxlength="60"><button data-a="giveClue">Give clue</button></div>${sc}`;
+    else if(S.step==='guess')c.innerHTML=`<h2>${T}: turn the dial</h2><p>Talk it out. Drag the needle to where the clue lands, then lock it.</p><div class="btns"><button class="go" data-a="teamLock">Lock the dial</button></div>${sc}`;
+    else if(S.step==='call')c.innerHTML=`<h2>${O}: left or right?</h2><p>Is the target to the left or right of ${T}'s needle? Right call earns a bonus point.</p><div class="btns"><button data-a="call" data-c="L">Left</button><button data-a="call" data-c="R">Right</button></div>${sc}`;
+    else{const p=scoreFor(S.needle,S.target),side=S.target<S.needle?'L':'R',bonus=p<4&&S.call===side;c.innerHTML=`<h2>${T} scores ${p}</h2><p>${O} said ${S.call==='L'?'left':'right'}. ${p===4?'Bullseye, so no bonus is possible.':bonus?`Correct. ${O} gets +1.`:'No bonus.'}</p>${sc}<div class="btns"><button class="go" data-a="nextTeam">Next round: ${O}</button></div>`}}}
+function render(){draw();card();document.querySelectorAll('.modes button').forEach(b=>b.classList.toggle('on',b.dataset.m===mode))}
+function canDrag(){return mode==='solo'?!S.reveal:S.step==='guess'}
+const dial=$('dial');let drag=false;
+function setFrom(e){const r=dial.getBoundingClientRect(),x=(e.clientX-r.left)*500/r.width,y=(e.clientY-r.top)*290/r.height;let a=Math.atan2(CY-y,x-CX)*180/Math.PI;if(a<0)a=x<CX?180:0;S.needle=Math.round(180-Math.max(0,Math.min(180,a)));draw()}
+dial.addEventListener('pointerdown',e=>{if(!canDrag())return;drag=true;dial.setPointerCapture(e.pointerId);setFrom(e)});
+dial.addEventListener('pointermove',e=>{if(drag)setFrom(e)});
+dial.addEventListener('pointerup',()=>{drag=false});
+document.addEventListener('keydown',e=>{if(!canDrag()||document.activeElement.tagName==='INPUT')return;if(e.key==='ArrowLeft'){S.needle=Math.max(0,S.needle-2);draw()}if(e.key==='ArrowRight'){S.needle=Math.min(180,S.needle+2);draw()}});
+document.addEventListener('pointerdown',e=>{if(e.target.id==='peek'){S.peek=true;draw()}});
+const unpeek=()=>{if(S&&S.peek){S.peek=false;draw()}};
+document.addEventListener('pointerup',unpeek);document.addEventListener('pointercancel',unpeek);
+document.addEventListener('click',e=>{const m=e.target.closest('[data-m]');if(m){mode=m.dataset.m;S=null;mode==='solo'?soloRound(0):teamRound();render();return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='lock'){S.reveal=true;S.total+=scoreFor(S.needle,S.target);S.played++}
+  else if(a==='nextSolo'){soloRound(S.i+1)}
+  else if(a==='giveClue'){const v=$('clueIn').value.trim();if(!v){$('clueIn').focus();return}S.clue=v;S.step='guess'}
+  else if(a==='teamLock'){S.step='call'}
+  else if(a==='call'){S.call=b.dataset.c;S.reveal=true;S.step='done';const p=scoreFor(S.needle,S.target),side=S.target<S.needle?'L':'R';S.scores[S.team]+=p;if(p<4&&S.call===side)S.scores[S.team==='a'?'b':'a']++}
+  else if(a==='nextTeam'){const t=S.team==='a'?'b':'a';teamRound();S.team=t}
+  render()});
+soloRound(0);render();
+}
+</script>
+</body>
+</html>

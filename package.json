@@ -1,0 +1,9 @@
+{
+  "name": "team-games",
+  "private": true,
+  "type": "module",
+  "description": "No build step. This file only exists so `npm test` can run each game's rules headlessly.",
+  "scripts": {
+    "test": "node tools/test-all.mjs"
+  }
+}

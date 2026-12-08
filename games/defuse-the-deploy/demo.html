@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Defuse the Deploy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&family=Source+Serif+4:wght@400;600&display=swap">
+<style>
+/* VOICE occasion: a talk-it-through puzzle under a clock, hybrid friendly
+   IDEA a hardware release console in a flight case, plus a printed ops runbook in a binder
+   PICTURE the console: four modules, a red countdown and strike lights, beside the binder page
+   COLOUR graphite case, safety orange, LED green, binder paper white with ink text
+   TYPE Chakra Petch for the console + Inter for UI + Source Serif for the runbook
+   LAYOUT laptop practice: console left, runbook right. defuser or expert mode shows one. phone stacks */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#16181b,#eceef1);--mut:light-dark(#5d646d,#9da5ae);--pan:light-dark(#f1f2f4,#191c20);--line:light-dark(#d8dbe0,#2c3036);--case:#2a2d31;--case2:#1c1e21;--org:#ff6a13;--led:#35e07a;--red:#ff3b30;--paper:light-dark(#ffffff,#1b1d21);--paperink:light-dark(#1d1d1b,#e8e6e1)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Chakra Petch",Inter,sans-serif;margin:0;line-height:1.08}
+button{font:600 15px/1.1 Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.45;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--org);outline-offset:2px}
+button.go{background:var(--org);border-color:var(--org);color:#111}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font-size:40px}.top a{color:var(--mut);font-size:14px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px max(4vw,16px);max-width:1400px;margin:0 auto}
+.bar .tab.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.bar .note{margin-left:auto}
+.note{color:var(--mut);font-size:14px}
+.wrap{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;padding:0 max(4vw,16px) 32px;max-width:1400px;margin:0 auto}
+.wrap.only{grid-template-columns:minmax(0,1fr)}
+@media(max-width:980px){.wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<header class="top">
+  <div><h1>Defuse the Deploy</h1><p class="sub">One person sees the console. Everyone else has the runbook. Inspired by Keep Talking and Nobody Explodes. Great for hybrid.</p></div>
+  <a href="./">Back to the game</a>
+</header>
+<div class="bar">
+  <button class="tab" data-v="both">Practice: both views</button><button class="tab" data-v="console">Defuser only</button><button class="tab" data-v="runbook">Expert runbook only</button>
+  <span class="note">At the event, open this page with #runbook on the experts' screens.</span>
+</div>
+<div class="wrap" id="wrap">
+<style>
+.case{background:var(--case);border-radius:18px;padding:16px;box-shadow:inset 0 0 0 3px #3a3e44,0 8px 0 var(--case2);color:#e9ecef}
+.hud{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:14px}
+.clock{font:700 46px/1 "Chakra Petch",monospace;color:var(--red);background:#101112;padding:6px 14px;border-radius:8px;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.strikes{display:flex;gap:8px;align-items:center;font-size:13px;color:#aab}
+.strikes i{width:16px;height:16px;border-radius:50%;background:#444;display:inline-block}.strikes i.on{background:var(--red);box-shadow:0 0 10px var(--red)}
+.serial{background:#f4f1e8;color:#222;font:700 15px/1 "Chakra Petch",monospace;padding:8px 10px;border-radius:4px}
+.mods{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(max-width:560px){.mods{grid-template-columns:minmax(0,1fr)}}
+.mod{background:#34383d;border-radius:12px;padding:12px;position:relative;min-height:200px;box-shadow:inset 0 0 0 1px #474c53}
+.mod h3{font-size:16px;color:#cfd4da;margin-bottom:8px;padding-right:24px}
+.mod .ok{position:absolute;top:12px;right:12px;width:14px;height:14px;border-radius:50%;background:#555}
+.mod.done .ok{background:var(--led);box-shadow:0 0 10px var(--led)}
+.mod.done{box-shadow:inset 0 0 0 2px var(--led)}
+.wires{display:grid;gap:8px}
+.wire{all:unset;cursor:pointer;height:20px;border-radius:10px;position:relative;display:block}
+.wire:focus-visible{outline:3px solid var(--org)}
+.mod button.wire:disabled{opacity:1;cursor:default}
+.wire.cut{background:transparent!important;border:2px dashed #777;height:16px;cursor:default}
+.flags{display:grid;gap:8px}
+.flag{display:flex;justify-content:space-between;align-items:center;font:600 14px "Chakra Petch",monospace}
+.flag button{min-height:36px;width:72px;background:#222;color:#ccc;border-color:#555}.flag button.on{background:var(--led);color:#06210f;border-color:var(--led)}
+.lamp{display:inline-block;width:18px;height:18px;border-radius:50%;vertical-align:-3px;margin-left:6px}
+.ver{display:flex;gap:10px;align-items:center;margin-bottom:8px;font:700 22px "Chakra Petch",monospace}
+.chan{font-size:12px;padding:3px 8px;border-radius:4px;background:#f4f1e8;color:#222}
+.keys{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+.keys button{min-height:40px;padding:0;background:#222;color:#eee;border-color:#555;font-family:"Chakra Petch",monospace}
+.entry{background:#101112;color:var(--led);font:700 22px "Chakra Petch",monospace;padding:6px 10px;border-radius:6px;min-height:40px;margin-bottom:8px}
+.big{width:100%;min-height:96px;border-radius:50px;font:700 24px "Chakra Petch",sans-serif;letter-spacing:.06em;border:0;box-shadow:0 6px 0 rgba(0,0,0,.4);touch-action:none}
+.big:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.4)}
+.strip{height:12px;border-radius:6px;margin-top:10px;background:#444}
+.over{margin-top:14px;padding:12px 14px;border-radius:10px;font-weight:700}
+</style>
+<section id="consoleView">
+  <div class="case">
+    <div class="hud"><div class="clock" id="clock">4:00</div><div class="strikes" id="strikes"></div><div class="serial" id="serial"></div></div>
+    <div class="mods" id="mods"></div>
+    <div id="over"></div>
+  </div>
+  <div class="btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px"><button class="go" id="startBtn">Start the clock</button><button id="newBtn">New console</button></div>
+  <details style="margin-top:14px" open><summary style="cursor:pointer;font-weight:600">How a round goes</summary>
+  <ol style="padding-left:20px;margin:8px 0 0">
+    <li>The Defuser sees the release console. They describe what they see out loud.</li>
+    <li>The Experts read the runbook and tell the Defuser what to do. They never see the console.</li>
+    <li>Solve all four modules before the clock hits zero. Three strikes and production goes down.</li>
+    <li>Rotate the Defuser each round. Put the Zoom folks on the runbook so they run the show.</li>
+  </ol></details>
+</section>
+<style>
+.binder{background:var(--paper);color:var(--paperink);border:1px solid var(--line);border-left:14px solid #c9cdd3;border-radius:6px;padding:18px 22px;font:17px/1.55 "Source Serif 4",Georgia,serif}
+.binder h2{font-size:28px;margin-bottom:4px}.binder h3{font-size:20px;margin:18px 0 6px;border-top:1px solid var(--line);padding-top:12px}
+.binder ol{padding-left:20px;margin:6px 0}.binder li{margin:4px 0}
+.binder table{border-collapse:collapse;width:100%;font:14px Inter,sans-serif;margin:6px 0}
+.binder th,.binder td{border:1px solid var(--line);padding:5px 6px;text-align:left}
+.binder th{font-size:12px;overflow-wrap:anywhere}
+.binder code{font:600 14px "Chakra Petch",monospace}
+</style>
+<section id="runbookView">
+  <div class="binder">
+    <h2>Release Runbook</h2>
+    <p>Ask the Defuser for the <b>build serial</b> first. Several rules depend on it. A vowel means A, E, I, O or U.</p>
+    <h3>Module 1: Wires</h3>
+    <p>Wires are counted from the top. Follow the first rule that applies. Cut only one wire.</p>
+    <ol><li>If the serial ends in an even digit and there is a black wire, cut the first black wire.</li><li>Otherwise, if there are no red wires, cut the last wire.</li><li>Otherwise, count the red wires. Cut the wire at that position.</li></ol>
+    <h3>Module 2: Feature flags</h3>
+    <p>Look at the status lamp. Set the flags to match the row, then press Apply.</p>
+    <div style="overflow-x:auto"><table><thead><tr><th>Lamp</th><th>DARK_LAUNCH</th><th>CANARY</th><th>KILL_SWITCH</th><th>CACHE_V2</th></tr></thead><tbody>
+    <tr><td>Green</td><td>on</td><td>on</td><td>off</td><td>off</td></tr><tr><td>Amber</td><td>off</td><td>on</td><td>on</td><td>off</td></tr><tr><td>Purple</td><td>on</td><td>off</td><td>off</td><td>on</td></tr></tbody></table></div>
+    <p>If the serial has a vowel, flip the CACHE_V2 setting from the table.</p>
+    <h3>Module 3: Version pin</h3>
+    <ol><li>If the channel is <code>RC</code>, enter the minor number times the patch number.</li><li>If the channel is <code>STABLE</code>, enter major plus minor plus patch.</li><li>If the serial ends in an odd digit, add 10 to your answer.</li></ol>
+    <p>Example: <code>v2.4.3 RC</code> with a serial ending in 7 is 4 × 3 + 10 = <b>22</b>.</p>
+    <h3>Module 4: The big button</h3>
+    <ol><li>If it says DEPLOY and is red, tap it.</li><li>If it says HOLD, hold it.</li><li>If it is blue, hold it.</li><li>Otherwise, tap it.</li></ol>
+    <p>When holding, a strip lights up. Release when the clock shows that digit anywhere.</p>
+    <table><thead><tr><th>Strip</th><th>Release on</th></tr></thead><tbody><tr><td>Blue</td><td>4</td></tr><tr><td>White</td><td>1</td></tr><tr><td>Yellow</td><td>5</td></tr></tbody></table>
+  </div>
+</section>
+</div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const ri=(a,b)=>a+Math.floor(Math.random()*(b-a+1));
+const WC={red:'#e03131',blue:'#1c7ed6',yellow:'#fcc419',white:'#f1f3f5',black:'#111'};
+const FL=['DARK_LAUNCH','CANARY','KILL_SWITCH','CACHE_V2'];
+const LAMP={green:'#35e07a',amber:'#ffa94d',purple:'#b197fc'};
+const TABLE={green:[1,1,0,0],amber:[0,1,1,0],purple:[1,0,0,1]};
+const STRIP={blue:'4',white:'1',yellow:'5'};
+let C,tick=null,holdStart=0,holdTimer=null;
+function make(){const L='ABCDEFGHJKLMNPQRSTUVWXYZ',D='0123456789';
+  const serial='RLS-'+pick([...L])+ri(1,9)+pick([...L])+pick([...L])+ri(0,9);
+  const n=ri(3,6),wires=Array.from({length:n},()=>pick(Object.keys(WC)));
+  const led=pick(Object.keys(LAMP)),flags=FL.map(()=>Math.random()<.5?1:0);
+  const ver={maj:ri(1,5),min:ri(1,9),pat:ri(1,9),ch:pick(['RC','STABLE'])};
+  const btn={label:pick(['DEPLOY','ROLLBACK','HOLD']),color:pick(['red','blue','yellow'])};
+  return {serial,wires,cut:[],led,flags,ver,btn,entry:'',solved:{w:0,f:0,v:0,b:0},strikes:0,left:240,run:false,over:null,strip:null,msg:''}}
+const last=()=>+C.serial.at(-1),odd=()=>last()%2===1,vowel=()=>/[AEIOU]/.test(C.serial);
+function wireAns(){const w=C.wires;if(!odd()&&w.includes('black'))return w.indexOf('black');const reds=w.filter(x=>x==='red').length;if(!reds)return w.length-1;return reds-1}
+function flagAns(){const t=[...TABLE[C.led]];if(vowel())t[3]^=1;return t}
+function verAns(){const v=C.ver;let a=v.ch==='RC'?v.min*v.pat:v.maj+v.min+v.pat;if(odd())a+=10;return a}
+function btnHold(){const b=C.btn;if(b.label==='DEPLOY'&&b.color==='red')return false;if(b.label==='HOLD')return true;if(b.color==='blue')return true;return false}
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function strike(why){C.strikes++;C.msg=why;if(C.strikes>=3)end(false);render()}
+function solve(k){C.solved[k]=1;C.msg='';if(Object.values(C.solved).every(Boolean))end(true);render()}
+function end(win){C.over=win?'win':'lose';C.run=false;clearInterval(tick)}
+function start(){if(C.run||C.over)return;C.run=true;tick=setInterval(()=>{C.left--;if(C.left<=0){C.left=0;end(false)}$('clock').textContent=fmt(C.left);if(C.over)render()},1000);render()}
+function render(){$('clock').textContent=fmt(C.left);$('serial').textContent='SERIAL '+C.serial;
+  $('strikes').innerHTML='Strikes '+[0,1,2].map(i=>`<i class="${i<C.strikes?'on':''}"></i>`).join('');
+  const lock=!C.run||C.over;const s=C.solved;
+  $('mods').innerHTML=`
+  <div class="mod ${s.w?'done':''}"><span class="ok"></span><h3>Module 1 · Wires</h3><div class="wires">${C.wires.map((c,i)=>`<button class="wire ${C.cut.includes(i)?'cut':''}" style="background:${WC[c]};${c==='white'?'box-shadow:inset 0 0 0 1px #999':''}" data-a="wire" data-i="${i}" aria-label="${c} wire ${i+1}" ${lock||s.w||C.cut.includes(i)?'disabled':''}></button>`).join('')}</div></div>
+  <div class="mod ${s.f?'done':''}"><span class="ok"></span><h3>Module 2 · Flags <span class="lamp" style="background:${LAMP[C.led]}" title="${C.led} lamp"></span></h3><div class="flags">${FL.map((f,i)=>`<div class="flag">${f}<button class="${C.flags[i]?'on':''}" data-a="flag" data-i="${i}" ${lock||s.f?'disabled':''}>${C.flags[i]?'ON':'OFF'}</button></div>`).join('')}<button data-a="apply" ${lock||s.f?'disabled':''} style="background:#222;color:#eee;border-color:#555">Apply</button></div></div>
+  <div class="mod ${s.v?'done':''}"><span class="ok"></span><h3>Module 3 · Version pin</h3><div class="ver">v${C.ver.maj}.${C.ver.min}.${C.ver.pat}<span class="chan">${C.ver.ch}</span></div><div class="entry">${C.entry||'_'}</div><div class="keys">${[1,2,3,4,5,6,7,8,9,0].map(n=>`<button data-a="key" data-n="${n}" ${lock||s.v?'disabled':''}>${n}</button>`).join('')}</div><div style="display:flex;gap:6px;margin-top:6px"><button data-a="clr" ${lock||s.v?'disabled':''} style="background:#222;color:#eee;border-color:#555">Clear</button><button data-a="enter" ${lock||s.v?'disabled':''} style="background:#222;color:#eee;border-color:#555">Enter</button></div></div>
+  <div class="mod ${s.b?'done':''}"><span class="ok"></span><h3>Module 4 · The button</h3><button class="big" id="bigBtn" style="background:${{red:'#e03131',blue:'#1c7ed6',yellow:'#fcc419'}[C.btn.color]};color:${C.btn.color==='yellow'?'#222':'#fff'}" ${lock||s.b?'disabled':''}>${C.btn.label}</button><div class="strip" id="strip" style="background:${C.strip?{blue:'#1c7ed6',white:'#f1f3f5',yellow:'#fcc419'}[C.strip]:'#444'}"></div></div>`;
+  $('over').innerHTML=C.over?`<div class="over" style="background:${C.over==='win'?'var(--led)':'var(--red)'};color:#111">${C.over==='win'?`Deploy succeeded with ${fmt(C.left)} left and ${C.strikes} strike${C.strikes===1?'':'s'}.`:'Production is down. The postmortem starts now.'}</div>`:C.msg?`<div class="over" style="background:#3a3e44">Strike: ${C.msg}</div>`:!C.run?`<div class="over" style="background:#3a3e44;font-weight:500">Press Start the clock. The Defuser reads the serial number out loud first.</div>`:'';
+  $('startBtn').disabled=C.run||!!C.over}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,i=+b.dataset.i;
+  if(a==='wire'){C.cut.push(i);if(i===wireAns())solve('w');else strike('wrong wire cut.')}
+  else if(a==='flag'){C.flags[i]^=1;render()}
+  else if(a==='apply'){if(C.flags.join()===flagAns().join())solve('f');else strike('flags do not match the runbook.')}
+  else if(a==='key'){if(C.entry.length<3)C.entry+=b.dataset.n;render()}
+  else if(a==='clr'){C.entry='';render()}
+  else if(a==='enter'){if(+C.entry===verAns())solve('v');else{C.entry='';strike('wrong version pin.')}}});
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('#bigBtn');if(!b||b.disabled)return;holdStart=Date.now();
+  holdTimer=setTimeout(()=>{C.strip=pick(Object.keys(STRIP));const st=$('strip');if(st)st.style.background={blue:'#1c7ed6',white:'#f1f3f5',yellow:'#fcc419'}[C.strip]},600)});
+document.addEventListener('pointerup',e=>{if(!holdStart)return;const held=Date.now()-holdStart;holdStart=0;clearTimeout(holdTimer);if(!C.run||C.over||C.solved.b){C.strip=null;return}
+  if(held<600){if(btnHold()){C.strip=null;strike('that button needed a hold.')}else solve('b')}
+  else{const want=btnHold();if(!want){C.strip=null;strike('that button needed a quick tap.')}else{const ok=fmt(C.left).includes(STRIP[C.strip]);C.strip=null;if(ok)solve('b');else strike('released on the wrong digit.')}}});
+function view(v){$('consoleView').hidden=v==='runbook';$('runbookView').hidden=v==='console';$('wrap').classList.toggle('only',v!=='both');document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v))}
+document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>view(t.dataset.v)));
+$('startBtn').addEventListener('click',start);
+$('newBtn').addEventListener('click',()=>{clearInterval(tick);C=make();render()});
+function route(){view(location.hash==='#runbook'?'runbook':location.hash==='#console'?'console':'both')}
+window.addEventListener('hashchange',route);
+C=make();render();route();
+}
+</script>
+</body>
+</html>

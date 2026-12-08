@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Merge Conflict</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE occasion: a word game night for engineers and designers, hosted on a big screen
+   IDEA a mechanical keyboard: every word is a keycap, guessing presses it and it lights in the team colour
+   PICTURE the 5x5 keyboard plate, full width under the scoreboard, Spymaster key shown as cap tints
+   COLOUR white or night ground, graphite plate, ivory caps, team blue and team red, PROD key in black and yellow
+   TYPE IBM Plex Sans Condensed for caps and scores + Inter for text
+   LAYOUT laptop: board left, clue console right. phone: score, board, console, log */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1215);--ink:light-dark(#15191e,#eef1f4);--mut:light-dark(#57616c,#9ea9b4);--pan:light-dark(#f2f4f6,#181c21);--line:light-dark(#d9dde2,#2c333b);--plate:#1f2328;--cap:#f7f6f2;--capd:#c9c6bc;--blue:#2369d1;--red:#d23b30;--yel:#ffc20e;--neu:#a9b0b8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cd{font-family:"IBM Plex Sans Condensed","Arial Narrow",Inter,sans-serif;margin:0;line-height:1.05;letter-spacing:-.01em}
+button{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.go{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+input,select,textarea{font:16px Inter,sans-serif;min-height:44px;padding:8px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:12px;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font-size:40px}
+.score{display:flex;gap:10px;align-items:center;justify-content:center}
+.tm{border-radius:12px;padding:6px 14px;color:#fff;text-align:center;min-width:96px}
+.tm small{display:block;font-size:12px;opacity:.9}
+.tm b{font:700 34px/1 "IBM Plex Sans Condensed",sans-serif}
+.tm.b{background:var(--blue)}.tm.r{background:var(--red)}
+.tm.dim{opacity:.45}
+.vs{font-size:14px;color:var(--mut)}
+.wins{justify-self:end;text-align:right;font-size:14px;color:var(--mut)}
+.wins b{color:var(--ink)}
+@media(max-width:640px){.top{grid-template-columns:minmax(0,1fr) auto}.top h1{font-size:32px}.score{grid-column:1/-1;order:3}.wins{order:2}}
+</style>
+<header class="top">
+  <div><h1>Merge Conflict</h1><a href="./" style="color:var(--mut);font-size:14px">Back to the game</a></div>
+  <div class="score" id="score"></div>
+  <div class="wins" id="wins"></div>
+</header>
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;padding:20px max(4vw,16px) 32px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.turn{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:12px}
+.turn h2{font-size:30px}
+.turn .b{color:var(--blue)}.turn .r{color:var(--red)}
+.clue{font:700 22px/1.1 "IBM Plex Sans Condensed",sans-serif;padding:6px 12px;border-radius:8px;background:var(--pan)}
+.plate{background:var(--plate);border-radius:18px;padding:clamp(8px,1.6vw,18px);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(5px,1vw,12px);box-shadow:inset 0 2px 0 #2d3238}
+.cap{position:relative;aspect-ratio:1.35;border:0;border-radius:clamp(6px,1vw,12px);background:var(--cap);color:#1b1f24;padding:4px;font:700 clamp(11px,1.9vw,21px)/1.05 "IBM Plex Sans Condensed",sans-serif;text-transform:uppercase;letter-spacing:.01em;box-shadow:0 clamp(3px,.5vw,6px) 0 var(--capd);transition:transform .12s,box-shadow .12s,background .2s;overflow-wrap:normal;word-break:keep-all}
+.cap.lg{font-size:clamp(8.5px,1.55vw,18px);letter-spacing:-.02em}
+.cap:hover:not(:disabled){transform:translateY(1px);box-shadow:0 clamp(2px,.4vw,5px) 0 var(--capd)}
+.cap:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--capd)}
+.cap:disabled{opacity:1;cursor:default}
+.cap.k-b{box-shadow:0 clamp(3px,.5vw,6px) 0 var(--capd),inset 0 0 0 4px var(--blue)}
+.cap.k-r{box-shadow:0 clamp(3px,.5vw,6px) 0 var(--capd),inset 0 0 0 4px var(--red)}
+.cap.k-x{box-shadow:0 clamp(3px,.5vw,6px) 0 var(--capd),inset 0 0 0 4px #000}
+.cap.k-n{box-shadow:0 clamp(3px,.5vw,6px) 0 var(--capd),inset 0 0 0 4px var(--neu)}
+.cap.v-b{background:var(--blue);color:#fff;box-shadow:0 2px 0 #174a96;transform:translateY(3px)}
+.cap.v-r{background:var(--red);color:#fff;box-shadow:0 2px 0 #922920;transform:translateY(3px)}
+.cap.v-n{background:#7d858e;color:#eef0f2;box-shadow:0 2px 0 #565d65;transform:translateY(3px)}
+.cap.v-x{background:#050505;color:var(--yel);box-shadow:0 2px 0 #000;transform:translateY(3px)}
+.cap .tag{position:absolute;top:4px;left:6px;font:600 10px/1 Inter,sans-serif;text-transform:none;opacity:.85}
+.cap.pop{animation:pop .3s ease-out}@keyframes pop{from{transform:translateY(5px) scale(.96)}}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.banner{border-radius:12px;padding:14px 16px;margin-bottom:12px;font-weight:600;color:#fff}
+</style>
+<main class="main">
+  <section>
+    <div class="turn" id="turn"></div>
+    <div id="banner"></div>
+    <div class="plate" id="board" aria-label="Word board"></div>
+    <div class="legend"><span><i style="background:var(--blue)"></i>Blue team</span><span><i style="background:var(--red)"></i>Red team</span><span><i style="background:#7d858e"></i>Bystander: ends the turn</span><span><i style="background:#050505;outline:1px solid var(--yel)"></i>Friday deploy to PROD: instant loss</span></div>
+  </section>
+  <style>
+  .pan{background:var(--pan);border-radius:14px;padding:16px;margin-bottom:14px}
+  .pan h3{font-size:24px;margin-bottom:8px}
+  .note{color:var(--mut);font-size:14px;margin:0 0 10px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .row input{flex:1 1 140px;text-transform:uppercase}
+  .row select{width:84px}
+  .left{font:700 44px/1 "IBM Plex Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+  .timer{font:700 44px/1 "IBM Plex Sans Condensed",sans-serif;font-variant-numeric:tabular-nums}
+  .timer.low{color:var(--red)}
+  .spy{display:flex;align-items:center;gap:10px;font-weight:600}
+  .spy input{width:22px;height:22px;min-height:0}
+  .log{list-style:none;padding:0;margin:0;max-height:260px;overflow:auto;font-size:14px}
+  .log li{padding:4px 0;border-bottom:1px solid var(--line)}
+  .log .b{color:var(--blue);font-weight:700}.log .r{color:var(--red);font-weight:700}
+  textarea{width:100%;resize:vertical}
+  details summary{cursor:pointer;font-weight:600;min-height:28px}
+  </style>
+  <section>
+    <div class="pan" id="console"></div>
+    <div class="pan">
+      <label class="spy"><input type="checkbox" id="spy"> Spymaster view</label>
+      <p class="note" style="margin-top:6px">Shows the key as colored rings. Only Spymasters look. Turn it off before the screen faces the room.</p>
+    </div>
+    <div class="pan">
+      <h3>Clue log</h3>
+      <ul class="log" id="log"></ul>
+    </div>
+    <details class="pan">
+      <summary>Spymasters on Zoom</summary>
+      <p class="note">Send this game code to each remote Spymaster. They open this page, paste it below and tick Spymaster view. Their board matches yours.</p>
+      <div class="row"><input id="code" readonly aria-label="Game code" style="text-transform:none"><button id="copy">Copy</button></div>
+      <p class="note" style="margin-top:12px">Joining a game from someone else?</p>
+      <div class="row"><input id="join" placeholder="Paste a game code" aria-label="Paste a game code" style="text-transform:none"><button id="joinBtn">Join</button></div>
+      <p class="note" id="joinMsg"></p>
+    </details>
+    <details class="pan">
+      <summary>Word pack and new game</summary>
+      <p class="note">Comma separated. Needs at least 25 words. Add your own project names and inside jokes.</p>
+      <textarea id="pack" rows="7"></textarea>
+      <div class="row" style="margin-top:8px"><button class="go" id="newBtn">New board</button><button id="resetPack">Reset to engineering pack</button><button id="resetWins">Reset series</button></div>
+    </details>
+  </section>
+</main>
+<script>
+{
+const PACK='Branch, Merge, Commit, Fork, Tree, Root, Stack, Queue, Heap, Cache, Cookie, Token, Key, Lock, Thread, Pipe, Shell, Bug, Patch, Release, Container, Pod, Cluster, Node, Cloud, Bucket, Python, Ruby, Rust, Swift, Java, Kernel, Port, Socket, Proxy, Mouse, Monitor, Driver, Mirror, Spike, Sprint, Story, Epic, Backlog, Ticket, Board, Retro, Pixel, Grid, Layout, Font, Frame, Canvas, Palette, Shadow, Border, Margin, Padding, Modal, Toggle, Button, Hook, State, Prop, Render, Jenkins, Monorepo, Pipeline, Build, Script, Console, Terminal, Firewall, Server, Agent, Prompt, Model, Wireframe, Persona, Sticky, Figma, Lint, Test, Mock, Flag, Rollback';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const NAME={b:'Blue',r:'Red'},other=t=>t==='b'?'r':'b';
+const words=p=>[...new Set(p.split(/[,\n]/).map(w=>w.trim()).filter(Boolean))];
+const rng=seed=>{let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const shuf=(arr,r)=>{const a=[...arr];for(let i=a.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S,prev=null,tick=null,end=0;
+function build(seed,pack,wins){const r=rng(seed),w=shuf(words(pack),r).slice(0,25),first=r()<.5?'b':'r';
+  const key=shuf([...Array(9).fill(first),...Array(8).fill(other(first)),...Array(7).fill('n'),'x'],r);
+  return {seed,pack,words:w,key,rev:Array(25).fill(false),first,turn:first,clue:null,left:0,log:[],over:null,how:'',wins:wins||{b:0,r:0},pm:''}}
+const remain=t=>S.key.filter((k,i)=>k===t&&!S.rev[i]).length;
+const code=()=>S.seed.toString(36)+(S.pack===PACK?'':'|'+words(S.pack).join(','));
+function stopT(){clearInterval(tick);tick=null;end=0}
+function paintT(){const el=$('tmr');if(!el)return;const left=end?Math.max(0,Math.ceil((end-Date.now())/1000)):120;el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');el.classList.toggle('low',!!end&&left<=15);if(end&&left===0)stopT()}
+function save(){prev=JSON.stringify(S)}
+function endTurn(why){if(why)S.log.push({t:S.turn,m:why});S.turn=other(S.turn);S.clue=null;S.left=0;stopT()}
+function win(t,how){S.over=t;S.how=how;S.wins[t]++;stopT()}
+function reveal(i){if(S.over||S.rev[i]||!S.clue)return;save();S.rev[i]=true;const k=S.key[i],t=S.turn,w=S.words[i];
+  if(k==='x'){S.log.push({t,m:`${w}: deployed to PROD on a Friday.`});win(other(t),'x')}
+  else if(k===t){S.log.push({t,m:`${w}: correct.`});if(!remain(t))win(t,'all');else if(S.left!==99&&--S.left===0)endTurn('Out of guesses.')}
+  else if(k==='n'){S.log.push({t,m:`${w}: bystander.`});endTurn()}
+  else{S.log.push({t,m:`${w}: that was ${NAME[k]}'s word.`});if(!remain(k))win(k,'all');else endTurn()}
+  render(i)}
+function render(popped){
+  const t=S.turn,spy=$('spy').checked;
+  $('score').innerHTML=['b','r'].map(x=>`<div class="tm ${x}${!S.over&&x!==t?' dim':''}"><small>${NAME[x]} left</small><b>${remain(x)}</b></div>`).join('<span class="vs">vs</span>');
+  $('wins').innerHTML=`Series <b>Blue ${S.wins.b}</b> · <b>Red ${S.wins.r}</b><br>first to 2 wins`;
+  $('turn').innerHTML=S.over?`<h2 class="${S.over}">${NAME[S.over]} wins this board</h2>`:`<h2 class="${t}">${NAME[t]} team's turn</h2>${S.clue?`<span class="clue">${esc(S.clue.w)} · ${S.clue.n===99?'∞':S.clue.n}</span>`:`<span class="note" style="margin:0">Waiting for ${NAME[t]}'s Spymaster to give a clue</span>`}`;
+  $('banner').innerHTML=S.over?`<div class="banner" style="background:${S.how==='x'?'#050505':`var(--${S.over==='b'?'blue':'red'})`};color:${S.how==='x'?'var(--yel)':'#fff'}">${S.how==='x'?`${NAME[other(S.over)]} hit the Friday deploy to PROD. ${NAME[S.over]} wins. ${NAME[other(S.over)]}'s Spymaster owes the room a one-line postmortem.`:`${NAME[S.over]} found every word. Nice merge.`}</div>`:'';
+  $('board').innerHTML=S.words.map((w,i)=>{const k=S.key[i],r=S.rev[i];const cls=r?'v-'+k:(spy||S.over)?'k-'+k:'';
+    const lab=r?`${w} revealed, ${k==='x'?'PROD':k==='n'?'bystander':NAME[k]}`:w;
+    return `<button class="cap ${cls}${w.length>7?' lg':''}${popped===i?' pop':''}" data-i="${i}" aria-label="${esc(lab)}" ${r||S.over||!S.clue?'disabled':''}>${r&&k==='x'?'<span class="tag">PROD</span>':''}${esc(w)}</button>`}).join('');
+  const c=$('console');
+  if(S.over){c.innerHTML=`<h3>Board over</h3>${S.how==='x'?`<p class="note">The ${NAME[other(S.over)]} Spymaster writes the postmortem.</p><textarea id="pm" rows="2" placeholder="Root cause: I said Pipeline for 2 and forgot PROD was on the board.">${esc(S.pm)}</textarea>`:''}<p class="note" style="margin-top:10px">${S.wins.b>=2||S.wins.r>=2?`${S.wins.b>=2?'Blue':'Red'} takes the series.`:'Next board keeps the series going.'}</p><div class="row"><button class="go" id="next">Next board</button>${prev?'<button id="undo">Undo last guess</button>':''}</div>`}
+  else if(!S.clue){c.innerHTML=`<h3>${NAME[t]} Spymaster's clue</h3><p class="note">One word plus how many cards it covers. Then the team gets that many guesses plus one.</p>
+    <form class="row" id="clueForm"><input id="cw" placeholder="Clue word" aria-label="Clue word" autocomplete="off" maxlength="24"><select id="cn" aria-label="Number">${[1,2,3,4,5,6,7,8,9].map(n=>`<option>${n}</option>`).join('')}<option value="inf">∞</option></select><button class="go" type="submit">Give clue</button></form>
+    <p class="note" id="clueMsg" style="margin-top:8px"></p>${prev?'<div class="row"><button id="undo">Undo last guess</button></div>':''}`}
+  else{c.innerHTML=`<h3>${NAME[t]} is guessing</h3><div class="row" style="gap:24px;align-items:flex-end"><div><div class="note" style="margin:0">Guesses left</div><div class="left">${S.left===99?'∞':S.left}</div></div><div><div class="note" style="margin:0">Turn clock</div><div class="timer" id="tmr">2:00</div></div></div>
+    <p class="note" style="margin-top:8px">Tap a key to guess. Discussion is fine but only the Spymaster's clue counts.</p><div class="row"><button id="startT">Start 2 minute clock</button><button class="go" id="pass">End turn</button>${prev?'<button id="undo">Undo last guess</button>':''}</div>`}
+  $('log').innerHTML=S.log.slice().reverse().map(l=>`<li><span class="${l.t}">${NAME[l.t]}</span> ${esc(l.m)}</li>`).join('')||'<li class="note">No clues yet.</li>';
+  $('code').value=code();paintT();
+}
+function giveClue(e){e.preventDefault();const w=$('cw').value.trim(),n=$('cn').value;
+  if(!w||/\s/.test(w)){$('clueMsg').textContent='One word, no spaces.';return}
+  if(S.words.some((x,i)=>!S.rev[i]&&x.toLowerCase()===w.toLowerCase())){$('clueMsg').textContent='That word is on the board. Pick another.';return}
+  const num=n==='inf'?99:+n;S.clue={w:w.toUpperCase(),n:num};S.left=num===99?99:num+1;S.log.push({t:S.turn,m:`clue ${S.clue.w} for ${n==='inf'?'∞':n}.`});prev=null;render()}
+document.addEventListener('click',e=>{const cap=e.target.closest('.cap');if(cap){reveal(+cap.dataset.i);return}
+  const id=e.target.id;
+  if(id==='pass'){save();endTurn('Ended the turn.');render()}
+  else if(id==='undo'&&prev){S=JSON.parse(prev);prev=null;render()}
+  else if(id==='startT'){stopT();end=Date.now()+120000;tick=setInterval(paintT,250);paintT()}
+  else if(id==='next'){S=build(Math.floor(Math.random()*2**31),S.pack,S.wins.b>=2||S.wins.r>=2?{b:0,r:0}:S.wins);prev=null;$('spy').checked=false;render()}
+  else if(id==='newBtn'){const p=$('pack').value;if(words(p).length<25){alertMsg('Add at least 25 different words.');return}S=build(Math.floor(Math.random()*2**31),p,S.wins);prev=null;render()}
+  else if(id==='resetPack'){$('pack').value=PACK}
+  else if(id==='resetWins'){S.wins={b:0,r:0};render()}
+  else if(id==='copy'){try{navigator.clipboard.writeText(code()).then(()=>{$('copy').textContent='Copied'},()=>{$('code').select()})}catch(err){$('code').select()}}
+  else if(id==='joinBtn'){const v=$('join').value.trim();const [sd,lst]=v.split('|');const seed=parseInt(sd,36);
+    if(!sd||isNaN(seed)){$('joinMsg').textContent='That code does not look right.';return}
+    const p=lst?lst.split(',').join(', '):PACK;if(words(p).length<25){$('joinMsg').textContent='That code is missing words.';return}
+    S=build(seed,p,S.wins);prev=null;$('pack').value=p;$('joinMsg').textContent='Joined. Tick Spymaster view to see the key.';render()}});
+document.addEventListener('submit',e=>{if(e.target.id==='clueForm')giveClue(e)});
+document.addEventListener('input',e=>{if(e.target.id==='pm')S.pm=e.target.value});
+$('spy').addEventListener('change',()=>render());
+function alertMsg(m){const n=document.createElement('p');n.className='note';n.textContent=m;$('newBtn').parentElement.after(n);setTimeout(()=>n.remove(),3000)}
+function start(d){S=d&&d.words?d:build(Math.floor(Math.random()*2**31),PACK);$('pack').value=S.pack;render()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

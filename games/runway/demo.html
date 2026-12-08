@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runway Game Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE occasion: a team game night, run by a host on a big screen
+   IDEA an airport: each squad is a plane rolling down its cash runway, MRR above burn = takeoff
+   PICTURE two runway lanes with planes, the gap to the runway end is runway left in sprints
+   COLOUR white or night ground, tarmac charcoal, aviation yellow, squad blue and squad red
+   TYPE Barlow Condensed for board numbers + Inter for text
+   LAYOUT laptop: runways + chart left, action panel + log right. phone: runways, action, chart, log */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1317);--ink:light-dark(#14181d,#eef1f4);--mut:light-dark(#56606b,#9da8b3);--pan:light-dark(#f2f4f6,#171c21);--line:light-dark(#dce0e5,#2b323a);--tar:#262b31;--yel:#ffc20e;--blue:light-dark(#2369d1,#5c9cf0);--red:light-dark(#d23b30,#f0695f);--grn:light-dark(#1d8549,#4cc27f);--org:light-dark(#cf5d17,#f39a5b);--pink:light-dark(#b8366f,#ea7fb0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:"Barlow Condensed",Inter,sans-serif;letter-spacing:-.01em;line-height:1.05;margin:0}
+button{font:600 15px/1 Inter,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+button.go{background:var(--yel);border-color:var(--yel);color:#14181d}button.go:hover{filter:brightness(.95)}
+button:disabled{opacity:.4;cursor:not-allowed}
+input,select{font:16px Inter,sans-serif;min-height:44px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{background:var(--tar);color:#fff;padding:14px max(4vw,16px);display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between}
+.top h1{font-size:44px;font-weight:700;color:#fff}
+.top h1 span{color:var(--yel)}
+.board{display:flex;gap:8px;flex-wrap:wrap}
+.flap{background:#14171b;border-radius:6px;padding:6px 12px;color:#fff}
+.flap small{display:block;font-size:12px;color:#aab3bd}
+.flap b{font:700 24px/1.1 "Barlow Condensed",sans-serif;color:var(--yel)}
+.top .acts{display:flex;gap:8px;flex-wrap:wrap}
+.top button{background:transparent;color:#fff;border-color:#4a525b}
+</style>
+<header class="top">
+  <h1>Run<span>way</span></h1>
+  <div class="board" id="flaps"></div>
+  <div class="acts"><a href="./" style="color:#cfd5db;font-size:14px;align-self:center">Back to the game</a><button id="btnNew">New game</button></div>
+</header>
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;padding:20px max(4vw,16px) 32px;max-width:1400px;margin:0 auto}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.lane{border-radius:14px;background:var(--pan);padding:14px 16px 6px;margin-bottom:14px;border:2px solid transparent;transition:border-color .2s}
+.lane.on{border-color:var(--yel)}
+.lane .hd{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;justify-content:space-between}
+.lane h2{font-size:32px}
+.lane .st{color:var(--mut);font-size:14px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 20px;margin-top:6px}
+.stats div{font-size:13px;color:var(--mut)}
+.stats b{display:block;font:700 26px/1 "Barlow Condensed",sans-serif;color:var(--ink);white-space:nowrap}
+.strip{position:relative;height:132px}.strip svg{position:absolute;inset:0;width:100%;height:100%}
+.feats{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 10px}
+.chip{font-size:13px;padding:3px 10px;border-radius:99px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.fig{position:relative;height:230px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.panel{background:var(--pan);border-radius:14px;padding:16px}
+.panel h3{font-size:26px;margin-bottom:4px}
+.note{color:var(--mut);font-size:14px;margin:0 0 10px}
+</style>
+<main class="main">
+  <section>
+    <div id="lanes"></div>
+    <div class="panel">
+      <h3>Revenue against burn</h3>
+      <p class="note">MRR after each payday. Above the yellow line a squad is off the ground.</p>
+      <div class="fig" id="chart"></div>
+    </div>
+  </section>
+  <style>
+  .act{background:var(--pan);border-radius:14px;padding:18px;margin-bottom:14px;border-top:6px solid var(--yel)}
+  .act h3{font-size:30px}
+  .who{font-weight:700}.who.c0{color:var(--blue)}.who.c1{color:var(--red)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:12px 0}
+  .card{background:var(--bg);border:2px solid var(--line);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
+  .card .band{padding:6px 12px;font-size:12px;font-weight:700}
+  .card .bd{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .card h4{margin:0;font-size:18px}
+  .card p{margin:0;font-size:14px;color:var(--mut)}
+  .card .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+  .t-opp{border-color:var(--blue)}.t-opp .band{background:color-mix(in srgb,var(--blue) 18%,transparent)}
+  .t-doodad{border-color:var(--org)}.t-doodad .band{background:color-mix(in srgb,var(--org) 18%,transparent)}
+  .t-lucky{border-color:var(--grn)}.t-lucky .band{background:color-mix(in srgb,var(--grn) 18%,transparent)}
+  .t-incident{border-color:var(--red)}.t-incident .band{background:color-mix(in srgb,var(--red) 18%,transparent)}
+  .t-fast{border-color:var(--pink)}.t-fast .band{background:color-mix(in srgb,var(--pink) 18%,transparent)}
+  .flip{animation:flip .45s ease-out}@keyframes flip{from{transform:rotateY(80deg);opacity:.2}to{transform:none;opacity:1}}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .timer{font:700 64px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+  .timer.low{color:var(--red)}
+  .puzzle{background:var(--bg);border-radius:10px;padding:12px 14px;font-size:17px;border:1px solid var(--line)}
+  .rate{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0}
+  .rate span{width:76px;font-size:14px;color:var(--mut)}
+  .rate button{width:48px;padding:0}
+  .rate button.sel{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .big{font:700 40px/1 "Barlow Condensed",sans-serif}
+  table{border-collapse:collapse;width:100%;font-size:14px}
+  th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  .scroll{overflow-x:auto}
+  .win{background:var(--yel);color:#14181d;border-radius:10px;padding:10px 14px;font-weight:700;margin:10px 0}
+  .log{max-height:300px;overflow:auto;font-size:14px;padding:0;margin:6px 0 0;list-style:none}
+  .log li{margin:3px 0}
+  label.ck{display:flex;gap:8px;align-items:center;font-size:14px;margin:6px 0}
+  label.ck input{min-height:0;width:20px;height:20px}
+  .set{display:grid;gap:10px}
+  .set label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+  .ppl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  </style>
+  <section>
+    <div class="act" id="act" aria-live="polite"></div>
+    <div class="panel">
+      <h3>Game log</h3>
+      <ul class="log" id="log"></ul>
+    </div>
+    <details class="panel" style="margin-top:14px" id="rolesBox">
+      <summary style="cursor:pointer;font-weight:600">Deal secret roles</summary>
+      <p class="note">Type each squad's players, one per line. Deal, then pass the screen. Each player presses and holds their name to see their role.</p>
+      <div class="set">
+        <label>Squad Blue players<textarea id="pl0" rows="4" style="font:16px Inter;border-radius:10px;border:1.5px solid var(--line);padding:8px;background:var(--bg);color:var(--ink)">Maya
+Dev
+Sam
+Lee</textarea></label>
+        <label>Squad Red players<textarea id="pl1" rows="4" style="font:16px Inter;border-radius:10px;border:1.5px solid var(--line);padding:8px;background:var(--bg);color:var(--ink)">Priya
+Jordan
+Alex
+Chris</textarea></label>
+        <button id="btnDeal" class="go">Deal roles</button>
+      </div>
+      <div id="ppl"></div>
+    </details>
+    <p class="note" style="margin-top:14px">Sample squads and startups are filled in so you can try a round right away.</p>
+  </section>
+</main>
+<script>
+{
+const OPP=[['Dark Mode','Small'],['Smart Notifications','Small'],['Referral Program','Small'],['Search That Actually Works','Small'],['Onboarding in Three Taps','Small'],['Empty States That Spark Joy','Small'],['Accessibility Pass','Small'],['Mobile App','Core'],['Subscriptions and Billing','Core'],['Social Feed','Core'],['Admin Dashboard','Core'],['Offline Mode','Core'],['Personalized Home Screen','Core'],['AI Assistant','Big Bet'],['Marketplace','Big Bet'],['One-Click Checkout','Big Bet'],['Real-Time Collaboration','Big Bet'],['Public API and Integrations','Big Bet']];
+const TIER={'Small':{cost:10,pp:2,min:1},'Core':{cost:20,pp:4,min:1},'Big Bet':{cost:40,pp:7,min:3}};
+const MKT=[
+{t:'doodad',n:'Offsite at a Fancy Steakhouse',d:'Pay $8K.',cash:-8},{t:'doodad',n:'Standing Desks for Everyone',d:'Pay $5K.',cash:-5},{t:'doodad',n:'Surprise Cloud Bill',d:'Somebody left a test cluster running. Pay $10K.',cash:-10},{t:'doodad',n:'A Rebrand Nobody Asked For',d:'Pay $6K.',cash:-6},{t:'doodad',n:'Conference Booth',d:'Pay $7K.',cash:-7},{t:'doodad',n:'500 Company Hoodies',d:'Pay $4K.',cash:-4},{t:'doodad',n:'The Consultant Says Microservices',d:'Pay $10K and take a Debt token.',cash:-10,debt:1},{t:'doodad',n:'Office Espresso Machine',d:'Pay $3K. Worth it.',cash:-3},
+{t:'lucky',n:'A Customer Goes Viral',d:'Gain $10K.',cash:10},{t:'lucky',n:'Big Customer Renews Early',d:'Gain $15K.',cash:15},{t:'lucky',n:'Competitor Shuts Down',d:'Gain $5K MRR.',mrr:5},{t:'lucky',n:'Grant Approved',d:'Gain $10K.',cash:10},{t:'lucky',n:'The Intern Ships a Gem',d:'Your next feature costs $0.',free:1},
+{t:'incident',n:'Checkout Is Throwing 500s',q:'Log: 14:01 deploy a1f3 · 14:05 200 /checkout · 14:09 deploy b7c2 · 14:10 500 /checkout · 14:12 deploy c9d4 · 14:13 500 /checkout. Which deploy broke checkout?',a:'b7c2'},
+{t:'incident',n:'Memory Leak',q:'Memory readings in MB: 100, 120, 145, 175, 210. What is the next reading?',a:'250'},
+{t:'incident',n:'The Pager Will Not Stop',q:'The on-call note is shifted one letter forward: SPMMCBDL. What does it say?',a:'ROLLBACK'},
+{t:'incident',n:'It Was DNS. It Is Always DNS.',q:'Config: timeout_ms 3000 · retries 3 · max_conn 100 · cache_ttl -60. Which line is wrong?',a:'cache_ttl (it cannot be negative)'},
+{t:'incident',n:'Login Loop',q:'Flag A needs flag B on. Flag B needs flag C off. All three are on. Which one flag do you flip?',a:'Turn off C'},
+{t:'incident',n:'The Page Is So Slow',q:'The page runs 1 query to get 50 orders, then 1 query per order to get its customer. How many queries?',a:'51'},
+{t:'incident',n:'The Midnight Bug',q:'Servers run on UTC. A Dallas user (UTC-6) books 11 PM on December 4. What date does the server store?',a:'December 5'}];
+const FAST=[
+{k:'enterprise',n:'Enterprise Deal',cost:20,d:'Needs two features rated 4+. Pitch to procurement. Earn rating × $8K MRR.'},
+{k:'acquire',n:'Acquire a Feature',cost:30,d:'Take one of their features and its MRR. They can call a pitch-off.'},
+{k:'ipo',n:'IPO Roadshow',cost:0,d:'90 second company pitch. 5 = value × 1.5, 4 = × 1.2, 3 or less = −$20K. Once.'},
+{k:'intl',n:'Go International',cost:40,d:'Pitch your startup abroad. Earn rating × $8K MRR.'},
+{k:'star',n:'Hire a Rockstar',cost:0,d:'Burn +$10K for the rest of the game. Every future rating +1.'},
+{k:'platform',n:'Platform Play',cost:30,d:'Earn $5K MRR for every feature you own. No pitch.'},
+{k:'partner',n:'Strategic Partnership',cost:10,d:'Both squads pay $10K and pitch together. Both earn rating × $4K MRR.'},
+{k:'steal',n:'Steal Their Customers',cost:15,d:'One of their features loses $5K MRR and you gain it. They can call a pitch-off.'}];
+const STARTUPS=[['LeafShare','neighbors share yard tools'],['Plated','home cooks sell extra portions'],['SitStay','last minute pet sitting'],['Carpool Karma','parents trade school pickups']];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const k=v=>(v<0?'−$':'$')+Math.abs(Math.round(v*10)/10)+'K';
+const shuffle=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let S,tick=null,timerEnd=0;
+function fresh(mode,names){
+  const st=shuffle(4);
+  return {mode,sprint:1,phase:'market',turn:0,card:null,draw:[],pend:null,a:0,b:0,acc:false,ans:false,
+    decks:{opp:shuffle(OPP.length),mkt:shuffle(MKT.length),fast:shuffle(FAST.length)},log:[],roles:[],
+    sq:[0,1].map(i=>({name:names[i],startup:STARTUPS[st[i]],cash:100,burn:20,debt:0,feats:[],adj:0,esc:false,ipo:1,ipoUsed:false,eq:0,vote:false,star:false,free:false,hist:[0]}))};
+}
+const total=()=>S.mode==='full'?4:3;
+const mrr=q=>Math.max(0,q.feats.reduce((s,f)=>s+f.mrr,0)+q.adj);
+const draw=d=>{if(!S.decks[d].length)S.decks[d]=shuffle(d==='opp'?OPP.length:d==='mkt'?MKT.length:FAST.length);return S.decks[d].pop()};
+const cur=()=>S.sq[S.turn],oth=()=>S.sq[1-S.turn];
+const log=(t,i)=>{S.log.push({t,i:i??S.turn});if(S.log.length>80)S.log.shift()};
+const who=i=>`<span class="who c${i}">${esc(S.sq[i].name)}</span>`;
+function stopTimer(){clearInterval(tick);tick=null;timerEnd=0}
+function startTimer(sec){stopTimer();timerEnd=Date.now()+sec*1000;tick=setInterval(paintTimer,250);paintTimer()}
+function paintTimer(){const el=$('tm');if(!el){return}const left=timerEnd?Math.max(0,Math.ceil((timerEnd-Date.now())/1000)):+el.dataset.s;el.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');el.classList.toggle('low',timerEnd&&left<=10);if(timerEnd&&left===0)stopTimer()}
+const timerHTML=s=>`<div class="timer" id="tm" data-s="${s}">${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}</div>`;
+function cardHTML(type,band,title,body,btns,anim){return `<div class="card t-${type}${anim?' flip':''}"><div class="band">${band}</div><div class="bd"><h4>${esc(title)}</h4><p>${body}</p>${btns?`<div class="row">${btns}</div>`:''}</div></div>`}
+function oppCard(i,idx){const [n,t]=OPP[i],T=TIER[t],q=cur(),free=q.free;
+  const pay=free?'Free (intern)':`Buy ${k(T.cost)}`;
+  return cardHTML('opp',`OPPORTUNITY · ${t.toUpperCase()}`,n,`Cost ${k(T.cost)}. Earns rating × ${k(T.pp)} MRR.${T.min>1?' A 1 or 2 earns $0.':''}${n==='Accessibility Pass'?' +1 rating if the sketch shows who it helps.':''}`,
+  `<button class="go" data-a="buy" data-i="${idx}">${pay}</button>${free?'':`<button data-a="fast" data-i="${idx}">Ship fast ${k(T.cost/2)} + Debt</button>`}`)}
+function fastOK(f,q){if(f.k==='enterprise')return q.feats.filter(x=>x.r>=4).length>=2;if(f.k==='acquire'||f.k==='steal')return oth().feats.some(x=>x.mrr>=(f.k==='steal'?5:1));if(f.k==='ipo')return !q.ipoUsed;if(f.k==='star')return !q.star;return true}
+function fastCard(i,idx){const f=FAST[i],q=cur(),ok=fastOK(f,q);
+  return cardHTML('fast','FAST TRACK',f.n,esc(f.d)+(ok?'':' <b>Not playable right now.</b>'),`<button class="go" data-a="ft" data-i="${idx}" ${ok?'':'disabled'}>${f.cost?'Play '+k(f.cost):'Play'}</button>`)}
+function act(){
+  const q=cur(),T=S.turn,P=S.phase;let h='';
+  if(P==='market'){
+    if(S.card===null){h=`<h3>Sprint ${S.sprint}: market</h3><p class="note">${who(T)} draws a Market card. Read it aloud.</p><div class="btns"><button class="go" data-a="flip">Flip Market card</button></div>`}
+    else{const c=MKT[S.card];h=`<h3>Market card for ${who(T)}</h3><div class="cards">${cardHTML(c.t,c.t==='doodad'?'MARKET · DOODAD':'MARKET · LUCKY BREAK',c.n,esc(c.d),'',true)}</div><div class="btns"><button class="go" data-a="toOpp">Next: Opportunity</button></div>`}
+  }else if(P==='incident'){const c=MKT[S.card],sec=Math.max(20,60-10*q.debt);
+    h=`<h3>Incident for ${who(T)}</h3><div class="cards">${cardHTML('incident','MARKET · INCIDENT',c.n,`${sec} seconds${q.debt?` (60 minus ${q.debt*10} for debt)`:''}. One answer.`,'',true)}</div><div class="puzzle">${esc(c.q)}</div>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-top:12px">${timerHTML(sec)}<button data-a="timer" data-s="${sec}">Start clock</button><button data-a="ans">${S.ans?'Answer: '+esc(c.a):'Show answer to host'}</button></div>
+    <div class="btns"><button class="go" data-a="solved">Solved</button><button data-a="failed">Failed: −$10K and −${k(5*q.debt)} MRR</button></div>`}
+  else if(P==='opp'){const fast=S.mode==='full'&&q.esc;
+    h=`<h3>${fast?'Fast Track':'Opportunity'} for ${who(T)}</h3><p class="note">Cash ${k(q.cash)}. Pick one card, or pass.${fast?' You escaped the rat race, so you draw from the Fast Track deck.':''}</p>
+    <div class="cards">${S.draw.map((i,idx)=>fast?fastCard(i,idx):oppCard(i,idx)).join('')}</div>
+    <div class="btns"><button data-a="pass">Pass</button>${S.mode==='full'&&q.debt?`<button data-a="refactor">Refactor sprint: clear ${q.debt} Debt</button>`:''}</div>`}
+  else if(P==='build'){const sec=S.mode==='full'?120:60;
+    h=`<h3>Build: ${esc(S.pend.name)}</h3><p class="note">${who(T)} sketches it for ${esc(q.startup[0])} (${esc(q.startup[1])}) on a sticky note. ${S.mode==='full'?'Up to two screens.':'One screen.'}</p>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${timerHTML(sec)}<button data-a="timer" data-s="${sec}">Start clock</button></div><div class="btns"><button class="go" data-a="toPitch">Ready to pitch</button></div>`}
+  else if(P==='pitch'){const sec=S.pend.k==='ipo'?90:S.mode==='full'?120:60,r=rating();
+    h=`<h3>Pitch: ${esc(S.pend.name)}</h3><p class="note">${who(T)}'s VP pitches to the Board. Both Board members show 1 to 5 fingers at the same moment.</p>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${timerHTML(sec)}<button data-a="timer" data-s="${sec}">Start clock</button></div>
+    ${['a','b'].map((m,j)=>`<div class="rate"><span>Board ${j+1}</span>${[1,2,3,4,5].map(n=>`<button class="${S[m]===n?'sel':''}" data-a="rate" data-m="${m}" data-n="${n}" aria-pressed="${S[m]===n}">${n}</button>`).join('')}</div>`).join('')}
+    ${S.pend.acc?`<label class="ck"><input type="checkbox" id="accBox" ${S.acc?'checked':''}> Sketch shows who it helps (+1)</label>`:''}
+    <p>Rating: <span class="big">${S.a&&S.b?r:'–'}</span> ${S.a&&S.b?'→ '+esc(outcome(r)):''}</p>
+    <div class="btns"><button class="go" data-a="rated" ${S.a&&S.b?'':'disabled'}>Lock in rating</button></div>`}
+  else if(P==='pick'){const o=oth();
+    h=`<h3>${esc(S.pend.name)}: pick a target</h3><p class="note">Which ${who(1-T)} feature are you going after?</p><div class="btns">${o.feats.map((f,i)=>f.mrr>=(S.pend.k==='steal'?5:1)?`<button data-a="target" data-i="${i}">${esc(f.name)} (${k(f.mrr)})</button>`:'').join('')}</div>`}
+  else if(P==='pitchoff'){const f=oth().feats[S.pend.t];
+    h=`<h3>Pitch-off: ${esc(f.name)}</h3><p class="note">${who(1-T)} can defend. Both squads pitch it for 60 seconds. The Board points at the winner on three.</p>
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">${timerHTML(60)}<button data-a="timer" data-s="60">Start clock</button></div>
+    <div class="btns"><button class="go" data-a="po" data-w="1">${esc(q.name)} wins</button><button data-a="po" data-w="0">${esc(oth().name)} defends</button><button data-a="po" data-w="1">No defense called</button></div>`}
+  else if(P==='payday'){
+    h=`<h3>Sprint ${S.sprint}: payday</h3><p class="note">Pay off Debt now if you want ($10K per token). Then run payday.</p><div class="scroll"><table><thead><tr><th>Squad</th><th>Cash</th><th>MRR</th><th>Burn</th><th>After payday</th><th>Debt</th><th></th></tr></thead><tbody>
+    ${S.sq.map((s,i)=>`<tr><td>${who(i)}</td><td>${k(s.cash)}</td><td>${k(mrr(s))}</td><td>${k(s.burn)}</td><td><b>${k(s.cash+mrr(s)-s.burn)}</b></td><td>${s.debt}</td><td>${s.debt?`<button data-a="payDebt" data-i="${i}">Pay 1</button>`:''}</td></tr>`).join('')}</tbody></table></div>
+    <div class="btns"><button class="go" data-a="payday">Run payday</button></div>`}
+  else if(P==='funding'){
+    h=`<h3>Funding Round</h3><p class="note">Each squad pitches its whole company for 60 seconds. The Board makes offers. Squads accept or decline.</p>
+    ${S.sq.map((s,i)=>`<div class="rate"><span>${who(i)}</span>${[[0,0,'Decline'],[25,10,'$25K for 10%'],[50,20,'$50K for 20%']].map(([c,e,l])=>`<button style="width:auto" class="${s.eq===e?'sel':''}" data-a="fund" data-i="${i}" data-c="${c}" data-e="${e}">${l}</button>`).join('')}</div>`).join('')}
+    <div class="btns"><button class="go" data-a="fundDone">Lock offers, start sprint 3</button></div>`}
+  else if(P==='end'){const v=S.sq.map(val),w=v[0].final===v[1].final?-1:v[0].final>v[1].final?0:1;
+    h=`<h3>The reveal</h3><p class="note">Each squad points at the player it thinks is its Short Seller. Tick the box if they got it right.</p>
+    ${S.sq.map((s,i)=>`<label class="ck"><input type="checkbox" data-a="vote" data-i="${i}" ${s.vote?'checked':''}> ${who(i)} named its Short Seller (+$25K)</label>`).join('')}
+    <div class="scroll"><table><thead><tr><th></th>${S.sq.map((s,i)=>`<th>${who(i)}</th>`).join('')}</tr></thead><tbody>
+    ${[['Cash','cash'],['MRR × 3','m3'],['Debt left','debt'],['IPO multiplier','ipo'],['Short Seller vote','vote'],['Board share','eq']].map(([l,f])=>`<tr><td>${l}</td>${v.map(x=>`<td>${x[f]}</td>`).join('')}</tr>`).join('')}
+    <tr><td><b>Valuation</b></td>${v.map(x=>`<td><b class="big" style="font-size:28px">${k(x.final)}</b></td>`).join('')}</tr></tbody></table></div>
+    <div class="win">${w<0?'Dead even. Rematch.':esc(S.sq[w].name)+' wins with '+k(v[w].final)+'.'} Any Short Seller who went unnamed wins too.</div>
+    <div class="btns"><button class="go" data-a="again">Play again</button></div>`}
+  $('act').innerHTML=h;paintTimer();
+}
+function val(s){const base=s.cash+3*mrr(s)-5*s.debt,after=base*s.ipo+(s.vote?25:0),fin=Math.round(after*(1-s.eq/100));
+  return {cash:k(s.cash),m3:k(3*mrr(s)),debt:s.debt?'−'+k(5*s.debt):'none',ipo:s.ipo===1?'none':'× '+s.ipo,vote:s.vote?'+$25K':'none',eq:s.eq?'−'+s.eq+'%':'none',final:fin}}
+function rating(){let r=Math.floor((S.a+S.b)/2);if(cur().star)r++;if(S.pend&&S.pend.acc&&S.acc)r++;return Math.min(5,r)}
+function outcome(r){const p=S.pend;if(p.k==='feat'){const T=TIER[p.tier];return r<T.min?'earns $0':'earns '+k(r*T.pp)+' MRR'}
+  if(p.k==='ipo')return r>=5?'value × 1.5':r===4?'value × 1.2':'bad press, −$20K';if(p.k==='partner')return 'both squads earn '+k(r*4)+' MRR';return 'earns '+k(r*8)+' MRR'}
+function nextTurn(){S.card=null;S.draw=[];S.pend=null;S.a=S.b=0;S.acc=false;S.ans=false;stopTimer();
+  if(S.turn===0){S.turn=1;S.phase='market'}else{S.phase='payday'}}
+function pay(q,c){q.cash-=c}
+function handle(e){const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,q=cur(),i=+b.dataset.i;
+  if(a==='flip'){S.card=draw('mkt');const c=MKT[S.card];
+    if(c.t==='incident'){S.phase='incident';log(`${q.name} hit an incident: ${c.n}`)}
+    else{if(c.cash)q.cash+=c.cash;if(c.debt)q.debt+=c.debt;if(c.mrr)q.adj+=c.mrr;if(c.free)q.free=true;log(`${q.name}: ${c.n}. ${c.d}`)}}
+  else if(a==='toOpp'){S.phase='opp';S.draw=[0,1].map(()=>draw(S.mode==='full'&&q.esc?'fast':'opp'));stopTimer()}
+  else if(a==='timer'){startTimer(+b.dataset.s);return}
+  else if(a==='ans'){S.ans=!S.ans}
+  else if(a==='solved'){log(`${q.name} fixed it in time.`);S.phase='opp';S.draw=[0,1].map(()=>draw(S.mode==='full'&&q.esc?'fast':'opp'));stopTimer()}
+  else if(a==='failed'){const loss=5*q.debt;q.cash-=10;q.adj-=loss;log(`${q.name} failed the incident: −$10K${loss?' and −'+k(loss)+' MRR':''}.`);S.phase='opp';S.draw=[0,1].map(()=>draw(S.mode==='full'&&q.esc?'fast':'opp'));stopTimer()}
+  else if(a==='buy'||a==='fast'){const [n,t]=OPP[S.draw[i]],T=TIER[t];
+    if(q.free){q.free=false;log(`${q.name} bought ${n} for free thanks to the intern.`)}
+    else if(a==='fast'){pay(q,T.cost/2);q.debt++;log(`${q.name} shipped ${n} fast for ${k(T.cost/2)} and took a Debt token.`)}
+    else{pay(q,T.cost);log(`${q.name} bought ${n} for ${k(T.cost)}.`)}
+    S.pend={k:'feat',name:n,tier:t,acc:n==='Accessibility Pass'};S.phase='build'}
+  else if(a==='pass'){log(`${q.name} passed.`);nextTurn()}
+  else if(a==='refactor'){log(`${q.name} ran a Refactor Sprint and cleared ${q.debt} Debt.`);q.debt=0;nextTurn()}
+  else if(a==='ft'){const f=FAST[S.draw[i]];S.pend={k:f.k,name:f.n};
+    if(f.k==='star'){q.star=true;q.burn+=10;log(`${q.name} hired a Rockstar. Burn is now ${k(q.burn)}.`);nextTurn()}
+    else if(f.k==='platform'){pay(q,30);const g=5*q.feats.length;q.feats.push({name:'Platform Play',r:0,mrr:g});log(`${q.name} made a Platform Play: +${k(g)} MRR.`);nextTurn()}
+    else if(f.k==='acquire'||f.k==='steal'){pay(q,f.cost);log(`${q.name} played ${f.n} for ${k(f.cost)}.`);S.phase='pick'}
+    else if(f.k==='partner'){pay(q,10);pay(oth(),10);log(`${q.name} and ${oth().name} each paid $10K for a Strategic Partnership.`);S.phase='pitch'}
+    else{if(f.cost)pay(q,f.cost);if(f.k==='ipo')q.ipoUsed=true;log(`${q.name} played ${f.n}${f.cost?' for '+k(f.cost):''}.`);S.phase='pitch'}}
+  else if(a==='toPitch'){S.phase='pitch';stopTimer()}
+  else if(a==='rate'){S[b.dataset.m]=+b.dataset.n}
+  else if(a==='rated'){const r=rating(),p=S.pend;
+    if(p.k==='feat'){const T=TIER[p.tier],m=r<T.min?0:r*T.pp;q.feats.push({name:p.name,r,mrr:m});log(`${q.name}'s ${p.name} rated ${r}: +${k(m)} MRR.`)}
+    else if(p.k==='enterprise'||p.k==='intl'){q.feats.push({name:p.name,r,mrr:r*8});log(`${q.name}'s ${p.name} rated ${r}: +${k(r*8)} MRR.`)}
+    else if(p.k==='partner'){S.sq.forEach(s=>s.feats.push({name:'Partnership',r,mrr:r*4}));log(`Partnership rated ${r}: both squads +${k(r*4)} MRR.`,2)}
+    else if(p.k==='ipo'){if(r>=5)q.ipo=1.5;else if(r===4)q.ipo=1.2;else q.cash-=20;log(`${q.name}'s IPO roadshow rated ${r}: ${outcome(r)}.`)}
+    nextTurn()}
+  else if(a==='target'){S.pend.t=i;S.phase='pitchoff'}
+  else if(a==='po'){const o=oth(),f=o.feats[S.pend.t],won=b.dataset.w==='1';
+    if(!won){log(`${o.name} defended ${f.name}. ${q.name} gets nothing.`)}
+    else if(S.pend.k==='acquire'){o.feats.splice(S.pend.t,1);q.feats.push(f);log(`${q.name} acquired ${f.name} (+${k(f.mrr)} MRR).`)}
+    else{f.mrr-=5;q.feats.push({name:'Stolen customers',r:0,mrr:5});log(`${q.name} stole $5K MRR from ${o.name}'s ${f.name}.`)}
+    nextTurn()}
+  else if(a==='payDebt'){const s=S.sq[i];if(s.debt){s.debt--;s.cash-=10;log(`${s.name} paid $10K to clear a Debt token.`,i)}}
+  else if(a==='payday'){S.sq.forEach((s,j)=>{const m=mrr(s);s.cash+=m-s.burn;let note='';
+      if(s.cash<0){s.cash+=30;s.debt+=2;note=' Bridge Loan: +$30K and 2 Debt.'}
+      const was=s.esc;s.esc=m>s.burn;s.hist.push(m);
+      log(`Payday: ${s.name} ends sprint ${S.sprint} with ${k(s.cash)}.${note}${s.esc&&!was?' Out of the rat race!':''}${was&&!s.esc?' Back in the rat race.':''}`,j)});
+    if(S.sprint>=total()){S.phase='end'}
+    else if(S.mode==='full'&&S.sprint===2){S.phase='funding'}
+    else{S.sprint++;S.turn=0;S.phase='market'}}
+  else if(a==='fund'){const s=S.sq[i],c=+b.dataset.c,e=+b.dataset.e;s.cash+=c-(s.fund||0);s.fund=c;s.eq=e}
+  else if(a==='fundDone'){S.sq.forEach((s,j)=>log(s.eq?`${s.name} took ${k(s.fund)} for ${s.eq}%.`:`${s.name} turned down the Board.`,j));S.sprint++;S.turn=0;S.phase='market'}
+  else if(a==='vote'){S.sq[i].vote=b.checked}
+  else if(a==='again'){S=fresh(S.mode,S.sq.map(s=>s.name))}
+  render()}
+document.addEventListener('click',handle);
+document.addEventListener('change',e=>{if(e.target.id==='accBox'){S.acc=e.target.checked;render()}});
+function render(){
+  const q=cur(),phaseName={market:'Market',incident:'Incident',opp:'Opportunity',build:'Build',pitch:'Pitch',pick:'Target',pitchoff:'Pitch-off',payday:'Payday',funding:'Funding Round',end:'Final'}[S.phase];
+  $('flaps').innerHTML=[['Sprint',S.phase==='end'?'Done':S.sprint+' of '+total()],['Step',phaseName],['Turn',S.phase==='payday'||S.phase==='funding'||S.phase==='end'?'Both squads':esc(q.name)],['Mode',S.mode==='full'?'Full · 45 min':'Lite · 30 min']].map(([a,b])=>`<div class="flap"><small>${a}</small><b>${b}</b></div>`).join('');
+  $('lanes').innerHTML=S.sq.map((s,i)=>`<div class="lane ${i===S.turn&&!['payday','funding','end'].includes(S.phase)?'on':''}"><div class="hd"><h2 style="color:var(--${i?'red':'blue'})">${esc(s.name)}</h2><span class="st">${esc(s.startup[0])}: ${esc(s.startup[1])}</span></div>
+  <div class="stats"><div>Cash<b>${k(s.cash)}</b></div><div>MRR<b>${k(mrr(s))}</b></div><div>Burn<b>${k(s.burn)}</b></div><div>Debt<b>${s.debt}</b></div>${s.eq?`<div>Board owns<b>${s.eq}%</b></div>`:''}${s.ipo>1?`<div>IPO<b>× ${s.ipo}</b></div>`:''}</div>
+  <div class="strip" id="strip${i}"></div><div class="feats">${s.feats.length?s.feats.map(f=>`<span class="chip">${esc(f.name)}${f.r?' · '+f.r+'★':''} · ${k(f.mrr)}</span>`).join(''):'<span class="note" style="margin:0">No features yet</span>'}</div></div>`).join('');
+  S.sq.forEach((s,i)=>{const el=$('strip'+i);ro.observe(el)});
+  act();drawAll();
+  $('log').innerHTML=S.log.slice().reverse().map(l=>`<li>${l.i<2?`<span class="who c${l.i}">●</span> `:''}${esc(l.t)}</li>`).join('');
+}
+function strip(el,s,i){const W=el.clientWidth,H=el.clientHeight;if(!W)return;const m=mrr(s),gap=s.burn-m,left=gap<=0?Infinity:Math.max(0,s.cash/gap);
+  const x0=20,x1=W-24,y=H-58,unit=(x1-x0-70)/6,col=`var(--${i?'red':'blue'})`;
+  const air=left===Infinity,px=air?x1-60:Math.max(x0,x1-62-Math.min(left,6)*unit),py=air?y-58:y-8;
+  let lights='';for(let x=x0+8;x<x1;x+=26)lights+=`<circle cx="${x}" cy="${y-2}" r="2.4" fill="#ffc20e"/><circle cx="${x}" cy="${y+30}" r="2.4" fill="#ffc20e"/>`;
+  let dash='';for(let x=x0+16;x<x1-20;x+=34)dash+=`<rect x="${x}" y="${y+13}" width="18" height="3" fill="#fff" opacity=".85"/>`;
+  const label=air?'Airborne: MRR beats burn':left<=0?'Out of runway':(left>=6?'6+':left.toFixed(1))+' sprints of runway left';
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" aria-label="${esc(s.name)} runway: ${label}"><rect x="${x0}" y="${y}" width="${x1-x0}" height="28" rx="4" fill="#262b31"/>${dash}${lights}
+  <rect x="${x1-6}" y="${y}" width="6" height="28" fill="#d23b30"/>
+  ${air?`<path d="M${x1-150} ${y+2} Q${x1-90} ${y-10} ${px+10} ${py+14}" fill="none" stroke="${col}" stroke-width="2" stroke-dasharray="4 5" opacity=".6"/>`:''}
+  <g transform="translate(${px} ${py}) rotate(${air?-12:0} 30 10)" style="transition:transform .8s ease"><path d="M0 7 L44 5 Q60 6 62 10 Q60 14 44 15 L0 13 Z" fill="${col}"/><path d="M22 10 L36 10 L27 24 L20 24 Z" fill="${col}" opacity=".8"/><path d="M1 7 L8 -4 L13 -4 L11 7 Z" fill="${col}"/><circle cx="52" cy="9" r="1.8" fill="#fff"/></g>
+  <text x="${x0}" y="${H-4}" font-size="14" font-weight="600" fill="currentColor">${label}</text></svg>`}
+function chart(){const el=$('chart'),W=el.clientWidth,H=el.clientHeight;if(!W)return;const l=44,r=W-70,t=14,b=H-30;
+  const n=total(),hi=Math.max(40,...S.sq.flatMap(s=>s.hist)),step=hi>90?30:hi>50?20:10,mx=Math.ceil(hi*1.05/step)*step,X=i=>l+i*(r-l)/n,Y=v=>b-v/mx*(b-t);
+  const ticks=[...Array(mx/step+1).keys()].map(i=>i*step);
+  let g=ticks.map(v=>`<line x1="${l}" x2="${r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${l-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mut)">$${v}K</text>`).join('');
+  g+=[...Array(n+1).keys()].map(i=>`<text x="${X(i)}" y="${H-8}" text-anchor="middle" font-size="12" fill="var(--mut)">${i?'S'+i:'Start'}</text>`).join('');
+  g+=`<line x1="${l}" x2="${r}" y1="${Y(20)}" y2="${Y(20)}" stroke="#ffc20e" stroke-width="2.5" stroke-dasharray="6 4"/><text x="${r+6}" y="${Y(20)+4}" font-size="12" fill="var(--mut)">Burn $20K</text>`;
+  S.sq.forEach((s,i)=>{const c=`var(--${i?'red':'blue'})`,p=s.hist.map((v,j)=>`${j?'L':'M'}${X(j)} ${Y(v)}`).join(' ');const lv=s.hist.at(-1);
+    g+=`<path d="${p}" fill="none" stroke="${c}" stroke-width="3"/>${s.hist.map((v,j)=>`<circle cx="${X(j)}" cy="${Y(v)}" r="4" fill="${c}"/>`).join('')}<text x="${X(s.hist.length-1)+8}" y="${Y(lv)+(i?14:-6)}" font-size="13" font-weight="700" fill="${c}">${k(lv)}</text>`});
+  el.innerHTML=`<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="MRR by sprint for both squads">${g}</svg>`}
+function drawAll(){S.sq.forEach((s,i)=>strip($('strip'+i),s,i));chart()}
+const ro=new ResizeObserver(()=>drawAll());ro.observe($('chart'));
+$('btnNew').addEventListener('click',()=>{
+  $('act').innerHTML=`<h3>New game</h3><div class="set"><label>Version<select id="nm"><option value="full">Full: 45 minutes, 4 sprints, Fast Track</option><option value="lite">Lite: 30 minutes, 3 sprints</option></select></label>
+  <label>First squad<input id="n0" value="${esc(S.sq[0].name)}"></label><label>Second squad<input id="n1" value="${esc(S.sq[1].name)}"></label>
+  <div class="btns"><button class="go" id="startNew">Start game</button><button id="cancelNew">Cancel</button></div></div>`;
+  $('nm').value=S.mode;$('startNew').onclick=()=>{S=fresh($('nm').value,[$('n0').value.trim()||'Squad Blue',$('n1').value.trim()||'Squad Red']);stopTimer();render()};$('cancelNew').onclick=render});
+$('btnDeal').addEventListener('click',()=>{const r=[0,1].map(i=>$('pl'+i).value.split('\n').map(x=>x.trim()).filter(Boolean));
+  S.roles=r.map(list=>{const ss=Math.floor(Math.random()*list.length);return list.map((n,j)=>({n,ss:j===ss}))});paintRoles()});
+function paintRoles(){$('ppl').innerHTML=S.roles.map((list,i)=>`<p class="note" style="margin:12px 0 4px">${who(i)}</p><div class="ppl">${list.map((p,j)=>`<button class="peek" data-s="${i}" data-j="${j}">${esc(p.n)}</button>`).join('')}</div>`).join('')}
+const peek=(e,on)=>{const b=e.target.closest('.peek');if(!b)return;const p=S.roles[+b.dataset.s][+b.dataset.j];b.textContent=on?(p.ss?'Short Seller':'Builder'):p.n;b.style.background=on?(p.ss?'var(--red)':'var(--grn)'):'';b.style.color=on?'#fff':''};
+$('ppl').addEventListener('pointerdown',e=>peek(e,true));$('ppl').addEventListener('pointerup',e=>peek(e,false));$('ppl').addEventListener('pointerleave',e=>peek(e,false),true);
+function start(d){S=d&&d.sq?d:fresh('full',['Squad Blue','Squad Red']);render();if(S.roles&&S.roles.length)paintRoles()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

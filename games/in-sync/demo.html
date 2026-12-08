@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>In Sync</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* VOICE occasion: quiet, tense, no talking allowed, then everyone exhales
+   IDEA a merge queue that only accepts builds in order: everyone holds build numbers and must ship them low to high by feel
+   PICTURE the queue: the last merged number huge in the middle, teammates around it with face-down cards, your hand below
+   COLOUR deep teal table, white cards, coral for a mistake, gold for a clean level
+   TYPE Fraunces for the numbers + Inter for text
+   LAYOUT one table: teammates on top, the pile in the middle, your hand at the bottom, notes beside on laptop */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1214);--ink:light-dark(#122024,#e9f1f2);--mut:light-dark(#5b6b70,#9fb1b5);--felt:#0f5c56;--felt2:#0b4743;--card:#fbfaf7;--coral:#ff6b57;--gold:#ffc94d;--line:light-dark(#d5dee0,#28363a);--pan:light-dark(#f0f4f4,#162024)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;margin:0;line-height:1.05}
+button{font:600 15px/1.1 Inter,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.go{background:var(--gold);border-color:var(--gold);color:#1b1b1b}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font-size:44px;font-weight:800}.top a{color:var(--mut);font-size:14px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.main{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;padding:20px max(4vw,16px) 32px;max-width:1360px;margin:0 auto}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.table{background:radial-gradient(ellipse at 50% 40%,var(--felt),var(--felt2));border-radius:24px;padding:18px;color:#eaf6f4;display:grid;gap:18px;box-shadow:inset 0 0 0 6px #0a3b37}
+.hud{display:flex;flex-wrap:wrap;gap:8px 20px;justify-content:space-between;font-size:14px}
+.hud b{font:800 22px Fraunces,serif;margin-left:6px}
+.hearts{letter-spacing:4px;color:var(--coral);font-size:20px}
+.mates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mate{background:rgba(0,0,0,.18);border-radius:14px;padding:10px;text-align:center}
+.mate .nm{font-weight:700}
+.backs{display:flex;justify-content:center;gap:4px;margin-top:6px;min-height:42px;flex-wrap:wrap}
+.back{width:28px;height:40px;border-radius:5px;background:repeating-linear-gradient(45deg,#e9f5f3 0 4px,#c9e4df 4px 8px);border:2px solid #fff}
+.mate.think .nm::after{content:" · thinking";font-weight:400;opacity:.7}
+.pile{display:grid;place-items:center;min-height:170px}
+.pcard{width:120px;height:170px;border-radius:14px;background:var(--card);color:#123;display:grid;place-items:center;font:800 64px Fraunces,serif;box-shadow:0 10px 0 rgba(0,0,0,.25);animation:drop .3s ease-out}
+.pcard.empty{background:transparent;border:3px dashed rgba(255,255,255,.4);color:rgba(255,255,255,.6);font:600 16px Inter,sans-serif;text-align:center;padding:10px;box-shadow:none;animation:none}
+.pcard.bad{outline:6px solid var(--coral)}
+@keyframes drop{from{transform:translateY(-30px) rotate(-6deg);opacity:.3}}
+.who{font-size:14px;text-align:center;margin-top:8px;min-height:22px}
+.hand{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.hcard{width:84px;height:120px;border-radius:12px;background:var(--card);color:#123;font:800 40px Fraunces,serif;border:0;box-shadow:0 6px 0 rgba(0,0,0,.25);padding:0}
+.hcard:hover:not(:disabled){transform:translateY(-6px)}
+.hcard:disabled{opacity:1;cursor:default;filter:grayscale(.2)}
+.msg{text-align:center;font-weight:600;min-height:24px}
+</style>
+<header class="top">
+  <div><h1>In Sync</h1><p class="sub">Play your numbers in order with no talking. Inspired by The Mind. Works in the room or on Zoom.</p></div>
+  <a href="./">Back to the game</a>
+</header>
+<main class="main">
+  <section class="table" aria-live="polite">
+    <div class="hud"><span>Level<b id="lvl">1</b></span><span>Lives <span class="hearts" id="lives"></span></span><span>Cards left<b id="left">0</b></span></div>
+    <div class="mates" id="mates"></div>
+    <div class="pile"><div id="pile"></div><div class="who" id="who"></div></div>
+    <div class="msg" id="msg"></div>
+    <div class="hand" id="hand"></div>
+  </section>
+  <style>
+  .side .card{background:var(--pan);border-radius:14px;padding:18px;margin-bottom:14px}
+  .side h2{font-size:28px;margin-bottom:6px}
+  .how{padding-left:20px;margin:8px 0}.how li{margin:5px 0}
+  .note{color:var(--mut);font-size:14px}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .log{list-style:none;padding:0;margin:0;font-size:14px;max-height:220px;overflow:auto}
+  .log li{padding:3px 0;border-bottom:1px solid var(--line)}
+  </style>
+  <section class="side">
+    <div class="card"><h2 id="stTitle">How a round goes</h2><div id="stBody"></div><div class="btns" id="stBtns"></div></div>
+    <div class="card"><h3 style="font-size:20px;margin-bottom:6px">What happened</h3><ul class="log" id="log"></ul></div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const MATES=['Maya','Dev','Sam'];
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let G,timers=[];
+function fresh(){return {level:1,lives:3,top:0,last:null,hands:[[],[],[],[]],state:'intro',bad:false,log:[]}}
+function deal(){const d=shuf([...Array(100).keys()].map(i=>i+1));G.hands=[0,1,2,3].map(()=>d.splice(0,G.level).sort((a,b)=>a-b));G.top=0;G.last=null;G.bad=false;G.state='ready'}
+const left=()=>G.hands.reduce((s,h)=>s+h.length,0);
+function clear(){timers.forEach(clearTimeout);timers=[]}
+function schedule(){clear();if(G.state!=='play')return;
+  [1,2,3].forEach(p=>{const h=G.hands[p];if(!h.length)return;const gap=h[0]-G.top;
+    const t=Math.max(1200,gap*150*(0.8+Math.random()*0.4));timers.push(setTimeout(()=>play(p,h[0]),t))});
+  renderMates(true)}
+function play(p,n){if(G.state!=='play')return;const h=G.hands[p];h.splice(h.indexOf(n),1);G.top=n;G.last={p,n};
+  const lower=[];G.hands.forEach((hh,i)=>{while(hh.length&&hh[0]<n){lower.push([i,hh.shift()])}});
+  G.bad=lower.length>0;
+  if(G.bad){G.lives--;G.log.unshift(`${who(p)} played ${n} too early. ${lower.map(([i,c])=>`${who(i)} had ${c}`).join(', ')}. Lost a life.`);}
+  else G.log.unshift(`${who(p)} played ${n}.`);
+  if(G.lives<=0){G.state='lost';clear()}
+  else if(!left()){G.state='won';clear();G.log.unshift(`Level ${G.level} cleared.`)}
+  render();if(G.state==='play')schedule()}
+const who=i=>i===0?'You':MATES[i-1];
+function renderMates(thinking){$('mates').innerHTML=[1,2,3].map(p=>`<div class="mate ${thinking&&G.hands[p].length?'think':''}"><div class="nm">${MATES[p-1]}</div><div class="backs">${G.hands[p].map(()=>'<span class="back"></span>').join('')||'<span style="opacity:.7;font-size:13px">done</span>'}</div></div>`).join('')}
+function side(title,body,btns){$('stTitle').textContent=title;$('stBody').innerHTML=body;$('stBtns').innerHTML=btns}
+function render(){$('lvl').textContent=G.level;$('lives').textContent='♥'.repeat(Math.max(0,G.lives))+'♡'.repeat(Math.max(0,3-G.lives));$('left').textContent=left();
+  renderMates(G.state==='play');
+  $('pile').innerHTML=G.last?`<div class="pcard ${G.bad?'bad':''}">${G.last.n}</div>`:`<div class="pcard empty">${G.state==='ready'?'Hands up. Press Ready when the room is quiet.':'Merge queue'}</div>`;
+  $('who').textContent=G.last?`${who(G.last.p)} played it`:'';
+  $('msg').textContent=G.state==='play'?(G.bad?'Ouch. Lower cards were still out there.':'Play your lowest card when it feels right.'):G.state==='won'?'Level clear!':G.state==='lost'?'Out of lives.':'';
+  $('msg').style.color=G.bad&&G.state==='play'?'var(--coral)':G.state==='won'?'var(--gold)':'';
+  $('hand').innerHTML=G.hands[0].map((n,i)=>`<button class="hcard" data-n="${n}" ${G.state!=='play'||i>0?'disabled':''} aria-label="Play ${n}">${n}</button>`).join('')||(G.state==='intro'?'':'<span class="note" style="color:#cfe7e3">Your hand is empty. Watch the others.</span>');
+  if(G.state==='intro')side('How a round goes',`<ol class="how"><li>Everyone gets cards from 1 to 100. Level 1 is one card each, level 2 is two, and so on.</li><li>Together you play every card onto one pile in rising order.</li><li>No talking, no signals. You just feel when it's your turn.</li><li>Play a card while someone holds a lower one and the team loses a life.</li></ol><p class="note">You play with three computer teammates who wait longer when their number is far away. So do you.</p>`,`<button class="go" data-a="start">Deal level 1</button>`);
+  else if(G.state==='ready')side(`Level ${G.level}`,`<p>You hold ${G.hands[0].join(', ')}. Everyone has ${G.level} card${G.level>1?'s':''}.</p><p class="note">In the room, everyone puts a hand on the table and lifts it when ready. Then the silence starts.</p>`,`<button class="go" data-a="ready">Ready</button>`);
+  else if(G.state==='play')side(`Level ${G.level}: quiet`,`<p>The last card was <b>${G.top||'nothing yet'}</b>. Your lowest is <b>${G.hands[0][0]??'gone'}</b>.</p><p class="note">The gap tells you how long to wait. Big gap, long wait.</p>`,'');
+  else if(G.state==='won')side(`Level ${G.level} cleared`,`<p>${G.level>=4?'That was a tough one. Most teams top out around level 6 to 8.':'The pile went up clean.'}${G.level===2||G.level===4?' You earned an extra life.':''}</p>`,`<button class="go" data-a="next">Deal level ${G.level+1}</button>`);
+  else if(G.state==='lost')side('Game over',`<p>You reached level ${G.level}. At the event, teams of four to eight play this with a real deck or the free online versions.</p><p class="note">It works great on Zoom because nobody can talk anyway.</p>`,`<button class="go" data-a="again">Play again</button>`);
+  $('log').innerHTML=G.log.slice(0,30).map(l=>`<li>${l}</li>`).join('')||'<li class="note">Nothing yet.</li>'}
+document.addEventListener('click',e=>{const c=e.target.closest('.hcard');if(c&&!c.disabled){play(0,+c.dataset.n);return}
+  const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='start'){deal()}
+  else if(a==='ready'){G.state='play';render();schedule();return}
+  else if(a==='next'){G.level++;if(G.level===3||G.level===5)G.lives=Math.min(5,G.lives+1);deal()}
+  else if(a==='again'){clear();G=fresh()}
+  render()});
+G=fresh();render();
+}
+</script>
+</body>
+</html>

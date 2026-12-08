@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ship It</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE occasion: a playful build-then-roast game for engineers and designers
+   IDEA a team whiteboard wall: a sketch, a row of sticky note features, then review tickets pinned on top
+   PICTURE the whiteboard with your sketch and sticky notes, flipped to the other squad's wall for review
+   COLOUR whiteboard white, marker black, sticky yellow, pink and mint, ticket red for bugs
+   TYPE Caveat for handwriting on stickies + Inter for the interface
+   LAYOUT laptop: wall left, step guide right. phone: guide, then wall */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111315);--ink:light-dark(#17191c,#eceef1);--mut:light-dark(#5e656e,#a0a8b1);--pan:light-dark(#f2f3f5,#1b1e22);--line:light-dark(#d9dce1,#2e3238);--board:#fdfdfb;--y:#ffe27a;--p:#ffb3cf;--m:#b6f0d3;--bug:#e5383b;--blue:#2369d1}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.015em}
+button,input{font:600 15px/1.1 Inter,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+button{padding:0 16px;cursor:pointer}input{padding:0 12px;font-size:16px;font-weight:500}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.go{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font-size:44px;font-weight:800}.top a{color:var(--mut);font-size:14px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.phases{display:flex;gap:6px;flex-wrap:wrap;padding:12px max(4vw,16px) 0;max-width:1400px;margin:0 auto}
+.phases span{font-size:13px;font-weight:600;padding:6px 12px;border-radius:99px;background:var(--pan);color:var(--mut)}
+.phases span.on{background:var(--ink);color:var(--bg)}
+.main{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;padding:14px max(4vw,16px) 32px;max-width:1400px;margin:0 auto}
+@media(max-width:920px){.main{grid-template-columns:minmax(0,1fr)}.main>.side{order:-1}}
+.wall{background:var(--board);color:#1b1b1b;border-radius:16px;padding:16px;box-shadow:inset 0 0 0 10px #d9dde2;min-height:520px}
+.wall h2{font:700 34px Caveat,cursive;margin-bottom:2px}
+.wall .brief{font-size:14px;color:#555;margin-bottom:10px}
+.pad{position:relative;border:2px dashed #c9ced4;border-radius:10px;height:260px;background:#fff}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.pad svg{position:absolute;inset:0;width:100%;height:100%}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.tools button{min-height:36px;padding:0 10px;color:#222;background:#fff;border-color:#ccc}
+.tools .sw{width:36px;padding:0}.tools .sw.on{outline:3px solid #222}
+.stickies{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px;margin-top:14px}
+.st{position:relative;padding:12px 12px 10px;border-radius:2px;font:700 22px/1.1 Caveat,cursive;box-shadow:0 6px 12px rgba(0,0,0,.12);min-height:110px;display:flex;flex-direction:column;gap:6px}
+.st:nth-child(odd){transform:rotate(-1.2deg)}.st:nth-child(even){transform:rotate(1deg)}
+.st .by{font:600 11px Inter,sans-serif;color:#555}
+.st button{margin-top:auto;min-height:32px;font-size:13px;padding:0 10px;align-self:flex-start;background:rgba(255,255,255,.7);color:#222;border-color:rgba(0,0,0,.2)}
+.st textarea{font:700 20px/1.1 Caveat,cursive;background:transparent;border:0;border-bottom:1px dashed rgba(0,0,0,.3);resize:none;padding:0;color:#222;width:100%}
+.st textarea:focus-visible{outline:2px solid var(--blue)}
+.st.flag{outline:3px solid var(--bug)}
+.ticket{position:absolute;top:-10px;right:-8px;background:var(--bug);color:#fff;font:700 11px Inter,sans-serif;padding:4px 8px;border-radius:4px;transform:rotate(4deg)}
+.new{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.8);opacity:0}}
+</style>
+<header class="top">
+  <div><h1>Ship It</h1><p class="sub">Squads build a product, then swap and review each other's work in character. Somebody planted a flaw.</p></div>
+  <a href="./">Back to the game</a>
+</header>
+<div class="phases" id="phases"></div>
+<main class="main">
+  <section><div class="wall" id="wall"></div></section>
+  <style>
+  .card{background:var(--pan);border-radius:14px;padding:18px;border-top:6px solid var(--ink)}
+  .card h2{font-size:28px;margin-bottom:6px}
+  .note{color:var(--mut);font-size:14px}
+  .how{padding-left:20px;margin:8px 0}.how li{margin:4px 0}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .role{background:var(--bg);border:2px solid var(--ink);border-radius:12px;padding:12px;margin:10px 0}
+  .role b{font-size:18px}.role ul{margin:6px 0 0;padding-left:18px;font-size:14px}
+  .feed{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px;font-size:14px}
+  .feed li{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  .score{display:flex;gap:18px;margin:10px 0}.score div{font-size:13px;color:var(--mut)}.score b{display:block;font:800 30px Inter,sans-serif;color:var(--ink)}
+  .bug{background:var(--bg);border:1px solid var(--line);border-left:5px solid var(--bug);border-radius:10px;padding:10px;margin:8px 0;font-size:14px}
+  .bug .btns{margin-top:6px}.bug button{min-height:36px}
+  .timer{font:800 34px Inter,sans-serif;font-variant-numeric:tabular-nums}
+  </style>
+  <section class="side"><div class="card" id="card" aria-live="polite"></div></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const BRIEFS=[['LeafShare','An app that lets neighbors share yard tools instead of each buying a leaf blower.',['Map of tools near you','Borrow in two taps','Return reminders']],['Plated','Home cooks sell extra dinner portions to people on their street.',['Tonight\'s menu feed','Pay on pickup','Allergy tags']],['SitStay','Last minute pet sitting from verified neighbors.',['Book a sitter in 60 seconds','Photo updates','Sitter reviews']]];
+const FLAWS=[['Confirm every borrow by phone call','Customer'],['Passwords must be exactly 6 digits','Security Auditor'],['Light gray text on a white background','Accessibility Reviewer'],['We keep all user photos forever, no delete','Legal']];
+const ROLES={'Customer':['Can I do the main thing in under a minute?','Is anything annoying or confusing?'],'Security Auditor':['Is anyone\'s private data exposed?','Are logins and payments safe?'],'Accessibility Reviewer':['Can everyone read and use it?','Does it work without a mouse?'],'VP':['Does it pop? Will it make the board meeting?','Is the name good enough for a billboard?'],'Legal':['Are we keeping data we should not?','Could this get us sued?']};
+const RED={name:'PetPal',brief:'A social network for the dogs in your neighborhood.',feats:[['Daily walk buddies','ok'],['Dog profile with home address shown publicly','flaw'],['Bark-o-meter mood tracker','ok'],['Group playdate calendar','ok']]};
+const MATES=['Maya','Dev','Sam'];
+let G,draw=null;
+function fresh(){const b=pick(BRIEFS),f=pick(FLAWS),sab=pick(MATES);
+  return {phase:0,brief:b,name:b[0],feats:b[2].map(t=>({t,by:'You'})),flaw:{t:f[0],by:'a teammate',role:f[1],gone:false},sab,role:pick(Object.keys(ROLES)),flagged:{},bugs:[],score:{b:0,r:0},vote:null,planted:false,chat:[]}}
+const PH=['How it works','Build','Swap and review','Defend','Find the Saboteur'];
+function phases(){$('phases').innerHTML=PH.map((p,i)=>`<span class="${i===G.phase?'on':''}">${i}. ${p}</span>`).join('')}
+function ownWall(edit){const st=G.feats.map((f,i)=>`<div class="st" style="background:${['var(--y)','var(--p)','var(--m)'][i%3]}">${edit?`<textarea rows="2" data-f="${i}" aria-label="Feature ${i+1}">${esc(f.t)}</textarea>`:esc(f.t)}<span class="by">added by ${esc(f.by)}</span></div>`).join('');
+  const fl=G.planted&&!G.flaw.gone?`<div class="st new" style="background:var(--y)">${esc(G.flaw.t)}<span class="by">added by ${esc(G.flaw.by)}</span>${edit?'<button data-a="rmFlaw">Remove this sticky</button>':''}${G.phase>=3&&G.bugs.some(b=>b.flaw)?'<span class="ticket">BUG</span>':''}</div>`:'';
+  return `<h2>${esc(G.name)}</h2><div class="brief">${esc(G.brief[1])}</div>${edit?`<div class="tools"><span style="font-size:13px;color:#555;align-self:center">Sketch the main screen:</span>${['#1b1b1b','#2369d1','#e5383b','#2b9a4a'].map((c,i)=>`<button class="sw ${i===0?'on':''}" data-c="${c}" style="background:${c}" aria-label="Marker color"></button>`).join('')}<button data-a="clearPad">Clear</button></div>`:''}<div class="pad"><canvas id="pad"></canvas></div><div class="stickies">${st}${fl}</div>`}
+function redWall(){return `<h2>${RED.name} <span style="font:600 14px Inter;color:#555">by Squad Red</span></h2><div class="brief">${RED.brief}</div><div class="pad"><svg viewBox="0 0 400 260" role="img" aria-label="Squad Red's sketch of the PetPal home screen"><g fill="none" stroke="#1b1b1b" stroke-width="3" stroke-linecap="round"><rect x="140" y="12" width="120" height="236" rx="16"/><path d="M152 46h96M152 70h60"/><rect x="152" y="86" width="96" height="58" rx="6"/><circle cx="174" cy="108" r="10"/><path d="M190 104h44M190 118h30"/><rect x="152" y="154" width="96" height="58" rx="6"/><circle cx="174" cy="176" r="10"/><path d="M190 172h44M190 186h30"/><path d="M168 230h64" stroke="#e5383b"/></g><text x="200" y="38" text-anchor="middle" font-family="Caveat" font-size="22" font-weight="700">PetPal</text><text x="284" y="100" font-family="Caveat" font-size="18">dog cards!</text><path d="M282 104 L252 112" stroke="#1b1b1b" stroke-width="2"/><text x="16" y="212" font-family="Caveat" font-size="18" fill="#e5383b">big woof button</text><path d="M110 210 L166 228" stroke="#e5383b" stroke-width="2"/></svg></div><div class="stickies">${RED.feats.map(([t],i)=>`<div class="st ${G.flagged[i]?'flag':''}" style="background:${['var(--y)','var(--p)','var(--m)','var(--y)'][i]}">${esc(t)}${G.flagged[i]?`<span class="ticket">${G.flagged[i].res==='defended'?'DEFENDED':G.flagged[i].res==='flaw'?'PLANTED FLAW':'BUG'}</span>`:''}<button data-a="flag" data-i="${i}" ${G.flagged[i]||Object.keys(G.flagged).length>=2?'disabled':''}>File a bug</button></div>`).join('')}</div>`}
+function card(){const c=$('card'),P=G.phase;
+  const sc=`<div class="score"><div>Your squad<b>${G.score.b}</b></div><div>Squad Red<b>${G.score.r}</b></div></div>`;
+  if(P===0)c.innerHTML=`<h2>How a round goes</h2><ol class="how"><li><b>Build (25 min).</b> Each squad gets a product brief, sketches the main screen and writes its features on stickies.</li><li><b>The twist.</b> One squad member is secretly the Saboteur and slips one bad idea onto the wall.</li><li><b>Swap and review.</b> Squads trade walls. Everyone gets a secret reviewer role and files bugs in character.</li><li><b>Defend.</b> Builders defend their choices. Points for good bugs and good defenses.</li><li><b>Find the Saboteur.</b> Vote. Catch them for bonus points.</li></ol><p class="note">In this demo you are on Blue with three computer teammates. Squad Red is a computer squad.</p><div class="btns"><button class="go" data-a="toBuild">Get our brief</button></div>`;
+  else if(P===1)c.innerHTML=`<h2>Build</h2><p>Your brief is <b>${esc(G.name)}</b>. Sketch the main screen on the wall and tweak the sticky notes. At the event this takes 25 minutes. Here, take a minute.</p><ul class="feed">${G.chat.map(m=>`<li><b>${m[0]}:</b> ${esc(m[1])}</li>`).join('')||'<li class="note">Your teammates are getting started...</li>'}</ul><p class="note">Keep an eye on the wall. Anything that would hurt the product can be removed before launch.</p><div class="btns"><button class="go" data-a="toReview">We're done. Swap walls</button></div>`;
+  else if(P===2){const r=ROLES[G.role],n=Object.keys(G.flagged).length;c.innerHTML=`<h2>Review Squad Red's wall</h2><p>Your secret reviewer card:</p><div class="role"><b>${G.role}</b><ul>${r.map(x=>`<li>${x}</li>`).join('')}</ul></div><p>File up to two bugs on their stickies. Red will try to defend each one. Spot their planted flaw for big points.</p>${sc}<p class="note">${n}/2 bugs filed.</p><div class="btns"><button class="go" data-a="toDefend" ${n?'':'disabled'}>Done reviewing</button></div>`}
+  else if(P===3){const open=G.bugs.filter(b=>!b.res).length;c.innerHTML=`<h2>Defend your wall</h2><p>Squad Red reviewed ${esc(G.name)}. Defend a bug if you think it is wrong. Accept it if they got you.</p>${G.bugs.map((b,i)=>`<div class="bug"><b>${esc(b.who)}:</b> ${esc(b.text)}${b.res?`<div class="note" style="margin-top:4px">${b.res==='auto'?'That was the planted flaw. Red scores 3.':b.res==='def'?'You defended it. You score 1.':'You accepted it. Red scores 1.'}</div>`:`<div class="btns"><button data-a="def" data-i="${i}">Defend it</button><button data-a="acc" data-i="${i}">Accept it</button></div>`}</div>`).join('')}${sc}<div class="btns"><button class="go" data-a="toVote" ${open?'disabled':''}>Find the Saboteur</button></div>`}
+  else if(P===4){if(G.vote==null){c.innerHTML=`<h2>Who planted it?</h2><p>Someone on your squad added "${esc(G.flaw.t)}". Look back at the build chat. Who was pushing for it?</p><ul class="feed">${G.chat.map(m=>`<li><b>${m[0]}:</b> ${esc(m[1])}</li>`).join('')}</ul><div class="btns">${MATES.map(m=>`<button data-a="vote" data-n="${m}">${m}</button>`).join('')}</div>${sc}`}
+    else{const ok=G.vote===G.sab;c.innerHTML=`<h2>${ok?'Caught them':'They got away'}</h2><p>${esc(G.sab)} was the Saboteur. ${ok?'Your squad gets 3 bonus points.':'The Saboteur scores for Squad Red.'}</p>${sc}<p><b>${G.score.b>G.score.r?'Your squad wins.':G.score.b<G.score.r?'Squad Red wins.':'Dead even.'}</b></p><p class="note">At the event, finish with awards like Best Pitch, Best Bug Filed and Most Convincing Saboteur.</p><div class="btns"><button class="go" data-a="again">Play again</button></div>`}}}
+function render(){phases();$('wall').innerHTML=G.phase===2?redWall():ownWall(G.phase===1);card();if(G.phase!==2)pad()}
+function pad(){const cv=$('pad');if(!cv)return;const r=cv.getBoundingClientRect(),dpr=window.devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);x.lineCap='round';x.lineJoin='round';x.lineWidth=3;
+  if(G.img){const im=new Image();im.onload=()=>x.drawImage(im,0,0,r.width,r.height);im.src=G.img}
+  else if(G.phase===1&&!G.drawn){x.fillStyle='#9aa1a8';x.font='600 15px Inter';x.textAlign='center';x.fillText('Draw here with your mouse or finger',r.width/2,r.height/2)}
+  if(G.phase!==1)return;let down=false,last=null,color='#1b1b1b';
+  document.querySelectorAll('.tools .sw').forEach(b=>b.onclick=()=>{color=b.dataset.c;document.querySelectorAll('.tools .sw').forEach(o=>o.classList.toggle('on',o===b))});
+  const p=e=>{const q=cv.getBoundingClientRect();return [e.clientX-q.left,e.clientY-q.top]};
+  cv.onpointerdown=e=>{if(!G.drawn){G.drawn=true;x.clearRect(0,0,r.width,r.height)}down=true;last=p(e);cv.setPointerCapture(e.pointerId)};
+  cv.onpointermove=e=>{if(!down)return;const q=p(e);x.strokeStyle=color;x.beginPath();x.moveTo(...last);x.lineTo(...q);x.stroke();last=q};
+  cv.onpointerup=()=>{down=false;try{G.img=cv.toDataURL()}catch(err){}}}
+let botT=[];
+function buildBots(){const s=G.sab,others=MATES.filter(m=>m!==s);
+  const lines=[[others[0],'I\'ll take the main screen layout. Big friendly buttons.'],[s,`Hear me out. "${G.flaw.t}" would really set us apart.`],[others[1],'Can we keep it simple? Three features is plenty.'],[s,'Already put it on the wall. Trust me on this one.']];
+  lines.forEach((l,i)=>botT.push(setTimeout(()=>{if(G.phase!==1)return;G.chat.push(l);if(i===3){G.planted=true;keepFeats();render()}else card()},2500+i*3500)))}
+function keepFeats(){document.querySelectorAll('[data-f]').forEach(inp=>{G.feats[+inp.dataset.f].t=inp.value})}
+document.addEventListener('input',e=>{if(e.target.dataset.f!=null)G.feats[+e.target.dataset.f].t=e.target.value});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='toBuild'){G.phase=1;buildBots()}
+  else if(a==='clearPad'){G.img=null;G.drawn=true}
+  else if(a==='rmFlaw'){G.flaw.gone=true;G.chat.push([G.sab,'Wait, who took my sticky down?'])}
+  else if(a==='toReview'){keepFeats();botT.forEach(clearTimeout);if(!G.planted){G.planted=true;G.chat.push([G.sab,`I added "${G.flaw.t}" at the last second. You're welcome.`])}G.phase=2}
+  else if(a==='flag'){const i=+b.dataset.i,flaw=RED.feats[i][1]==='flaw';if(flaw){G.flagged[i]={res:'flaw'};G.score.b+=3}else if(Math.random()<.5){G.flagged[i]={res:'defended'};G.score.r+=1}else{G.flagged[i]={res:'bug'};G.score.b+=1}}
+  else if(a==='toDefend'){G.phase=3;G.bugs=[];if(!G.flaw.gone)G.bugs.push({who:'Red '+G.flaw.role,text:`"${G.flaw.t}"? That is a real problem for us.`,flaw:true,res:'auto'});
+    if(!G.flaw.gone)G.score.r+=3;const f=pick(G.feats);G.bugs.push({who:'Red VP',text:`"${f.t}" doesn't pop. Can it be more exciting?`});const g=pick(G.feats.filter(x=>x!==f));G.bugs.push({who:'Red Customer',text:`I could not find "${g.t}" on the main screen.`})}
+  else if(a==='def'){G.bugs[+b.dataset.i].res='def';G.score.b+=1}
+  else if(a==='acc'){G.bugs[+b.dataset.i].res='acc';G.score.r+=1}
+  else if(a==='toVote'){G.phase=4}
+  else if(a==='vote'){G.vote=b.dataset.n;if(G.vote===G.sab)G.score.b+=3;else G.score.r+=2}
+  else if(a==='again'){botT.forEach(clearTimeout);botT=[];G=fresh()}
+  render()});
+window.addEventListener('resize',()=>{if(G&&G.phase!==2)pad()});
+G=fresh();render();
+}
+</script>
+</body>
+</html>

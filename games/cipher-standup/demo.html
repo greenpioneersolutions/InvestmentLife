@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cipher Standup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Inter:wght@400;500;600;700&family=Oswald:wght@500;600&display=swap">
+<style>
+/* VOICE occasion: a sharp team word puzzle, two squads trading secret messages
+   IDEA a pair of cipher ledgers: each team's four secret keywords and the growing sheet of clues under each number
+   PICTURE the two clue ledgers side by side, the place where you crack the other team's code
+   COLOUR paper white or night ink, team blue and team red, highlighter yellow for the live code
+   TYPE Oswald for headings and numbers + Inter for text + Space Mono for codes
+   LAYOUT laptop: ledgers left, round console right. phone: console, then ledgers */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101215);--ink:light-dark(#17191d,#eceef2);--mut:light-dark(#5c636e,#9ea6b2);--pan:light-dark(#f1f3f6,#191c21);--line:light-dark(#d8dce3,#2c3139);--blue:light-dark(#1f5fc9,#5d98f2);--red:light-dark(#cc3326,#f06a5e);--hl:#ffe066}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Oswald,Inter,sans-serif;font-weight:600;margin:0;line-height:1.08}
+button{font:600 15px/1.1 Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+button.go{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:16px max(4vw,16px);border-bottom:1px solid var(--line)}
+.top h1{font-size:42px}.top a{color:var(--mut);font-size:14px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:20px;padding:20px max(4vw,16px) 32px;max-width:1400px;margin:0 auto}
+@media(max-width:940px){.main{grid-template-columns:minmax(0,1fr)}.main>.side{order:-1}}
+.team{border-radius:14px;padding:14px;margin-bottom:16px;border:2px solid var(--line)}
+.team.b{border-color:var(--blue)}.team.r{border-color:var(--red)}
+.team .hd{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:6px 12px;margin-bottom:10px}
+.team h2{font-size:26px}.team.b h2{color:var(--blue)}.team.r h2{color:var(--red)}
+.tok{display:flex;gap:12px;font-size:13px;color:var(--mut)}
+.tok b{font:600 20px Oswald,sans-serif;color:var(--ink);margin-left:4px}
+.led{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.col{background:var(--pan);border-radius:10px;padding:8px;min-height:180px}
+.kw{display:flex;gap:8px;align-items:center;font:700 15px Inter,sans-serif;padding-bottom:8px;border-bottom:2px solid var(--line);margin-bottom:6px;min-height:40px}
+.kw i{font:600 22px Oswald,sans-serif;font-style:normal;width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#fff;flex:none}
+.b .kw i{background:var(--blue)}.r .kw i{background:var(--red)}
+.kw span{overflow-wrap:anywhere;font-size:14px}
+.col ul{list-style:none;padding:0;margin:0;font:14px/1.6 "Space Mono",monospace}
+.col li.new{background:var(--hl);color:#111;border-radius:4px;padding:0 4px}
+@media(max-width:520px){.led{grid-template-columns:repeat(2,minmax(0,1fr))}.col{min-height:110px}}
+</style>
+<header class="top">
+  <div><h1>Cipher Standup</h1><p class="sub">Send secret codes to your team without the other team cracking them. Inspired by Decrypto.</p></div>
+  <a href="./">Back to the game</a>
+</header>
+<main class="main">
+  <section id="ledgers"></section>
+  <style>
+  .card{background:var(--pan);border-radius:14px;padding:18px;border-top:6px solid var(--ink)}
+  .card.b{border-top-color:var(--blue)}.card.r{border-top-color:var(--red)}
+  .card h3{font-size:26px;margin-bottom:6px}
+  .note{color:var(--mut);font-size:14px}
+  .clues{list-style:none;padding:0;margin:10px 0;display:grid;gap:6px}
+  .clues li{display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:700 18px "Space Mono",monospace}
+  .clues li em{font:600 13px Inter,sans-serif;font-style:normal;color:var(--mut);width:52px}
+  .slots{display:flex;gap:8px;margin:8px 0}
+  .slot{width:52px;height:52px;border-radius:10px;border:2px dashed var(--line);display:grid;place-items:center;font:600 26px Oswald,sans-serif}
+  .slot.f{border-style:solid;border-color:var(--ink)}
+  .digits{display:flex;gap:8px;flex-wrap:wrap}
+  .digits button{width:52px;font:600 20px Oswald,sans-serif}
+  .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .res{border-radius:10px;padding:10px 12px;margin:10px 0;font-weight:600}
+  .res.good{background:color-mix(in srgb,#2f9e44 18%,transparent)}.res.bad{background:color-mix(in srgb,var(--red) 18%,transparent)}
+  .code{font:700 20px "Space Mono",monospace;background:var(--hl);color:#111;padding:2px 8px;border-radius:6px}
+  .how{padding-left:20px;margin:8px 0}.how li{margin:4px 0}
+  </style>
+  <section class="side"><div class="card" id="act" aria-live="polite"></div></section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BANK={COFFEE:['brew','latte','bean','mug','roast','espresso','morning','barista'],CLOUD:['sky','rain','upload','fluffy','storage','nine','storm','drizzle'],BUG:['insect','glitch','squash','ladybug','report','beetle','fix','crawl'],LAUNCH:['rocket','liftoff','countdown','release','debut','boat','pad','ignite'],PIZZA:['slice','cheese','oven','Friday','delivery','crust','topping','Naples'],MOUSE:['click','squeak','trap','cursor','rodent','pad','scroll','tail'],TABLE:['chart','row','dinner','round','spreadsheet','leg','kitchen','pool'],PYTHON:['snake','script','constrictor','scales','Monty','zoo','indent','hiss'],WAVE:['ocean','surf','hello','micro','radio','tide','hand','crash'],BRIDGE:['river','golden','toll','span','cards','gap','London','arch'],SHIELD:['armor','knight','guard','protect','badge','defense','crest','block'],ORBIT:['moon','satellite','gravity','planet','loop','circle','gum','station']};
+const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+let G;
+function code(){return shuf([1,2,3,4]).slice(0,3)}
+function fresh(){const k=shuf(Object.keys(BANK));
+  return {round:1,half:'b',step:'intro',kw:{b:k.slice(0,4),r:k.slice(4,8)},hist:{b:[[],[],[],[]],r:[[],[],[],[]]},used:{},tok:{b:{i:0,m:0},r:{i:0,m:0}},cur:null,clues:null,guess:[],botGuess:null,res:null,over:null,fresh:{b:[],r:[]}}}
+function cluesFor(t,c){return c.map(d=>{const w=G.kw[t][d-1],u=G.used[w]||(G.used[w]=0);G.used[w]++;return BANK[w][u%BANK[w].length]})}
+function botIntercept(){const p=[0,0,.25,.45,.6,.65,.7,.75][Math.min(G.round,7)];return Math.random()<p?[...G.cur]:shuf([1,2,3,4]).slice(0,3)}
+const eq=(a,b)=>a.join()===b.join();
+const fmt=c=>c.join('-');
+function ledger(t){const me=t==='b',T=G.tok[t];
+  return `<div class="team ${t}"><div class="hd"><h2>${me?'Your team: Blue':'Them: Red'}</h2><div class="tok"><span>Intercepts<b>${T.i}</b></span><span>Miscommunications<b>${T.m}</b></span></div></div>
+  <div class="led">${[0,1,2,3].map(i=>`<div class="col"><div class="kw"><i>${i+1}</i><span>${me||G.over?esc(G.kw[t][i]):'???'}</span></div><ul>${G.hist[t][i].map((c,j)=>`<li class="${G.fresh[t].includes(i)&&j===G.hist[t][i].length-1?'new':''}">${esc(c)}</li>`).join('')}</ul></div>`).join('')}</div>
+  <p class="note" style="margin:8px 0 0">${me?'Your four secret keywords. Clues your team has used pile up under each number.':'Their keywords are hidden. Read the clue piles to work out what each number means.'}</p></div>`}
+function picker(){return `<div class="slots">${[0,1,2].map(i=>`<div class="slot ${G.guess[i]?'f':''}">${G.guess[i]||''}</div>`).join('')}</div><div class="digits">${[1,2,3,4].map(d=>`<button data-a="d" data-n="${d}" ${G.guess.includes(d)||G.guess.length>=3?'disabled':''}>${d}</button>`).join('')}<button data-a="clr">Clear</button></div>`}
+function clueList(){return `<ul class="clues">${G.clues.map((c,i)=>`<li><em>Clue ${i+1}</em>${esc(c)}</li>`).join('')}</ul>`}
+function render(){$('ledgers').innerHTML=ledger('b')+ledger('r');const a=$('act'),S=G.step;a.className='card '+(G.half||'');
+  if(S==='intro'){a.innerHTML=`<h3>How a round goes</h3><ol class="how"><li>Each team has four secret keywords, numbered 1 to 4.</li><li>Each round, one player on a team draws a three digit code like 3-1-4 and gives one clue for each of those keywords.</li><li>Their own team decodes the order. Miss twice and you lose.</li><li>The other team tries to intercept the code from the clue history. Two intercepts and they win.</li></ol><p class="note">You are on Blue with a computer teammate giving clues. Red is played by the computer too.</p><div class="btns"><button class="go" data-a="go">Start round 1</button></div>`}
+  else if(S==='bClues'){a.innerHTML=`<h3>Round ${G.round}: your teammate's clues</h3><p class="note">Maya drew a secret code for Blue. Which keyword does each clue point to? Put the numbers in clue order.</p>${clueList()}${picker()}<div class="btns"><button class="go" data-a="bSubmit" ${G.guess.length<3?'disabled':''}>Lock in our decode</button></div>`}
+  else if(S==='bResult'){const ok=eq(G.guess,G.cur),stole=G.botGuess&&eq(G.botGuess,G.cur);
+    a.innerHTML=`<h3>Blue's code was <span class="code">${fmt(G.cur)}</span></h3><div class="res ${ok?'good':'bad'}">You decoded ${fmt(G.guess)}. ${ok?'Clean handoff.':'Miscommunication. Blue takes a token.'}</div>${G.botGuess?`<div class="res ${stole?'bad':'good'}">Red tried to intercept with ${fmt(G.botGuess)}. ${stole?'They cracked it. Red takes an intercept.':'They missed.'}</div>`:`<p class="note">Red cannot intercept in round 1. There is no history yet.</p>`}<div class="btns"><button class="go" data-a="toRed">${G.over?'See the result':"Red's turn"}</button></div>`}
+  else if(S==='rClues'){a.innerHTML=`<h3>Round ${G.round}: Red's clues</h3><p class="note">${G.round===1?'Round 1: just watch. Their clues land in the Red ledger so you can study them.':"Red's encryptor sent these to their team. Use the Red ledger to guess their code."}</p>${clueList()}${G.round>1?picker():''}<div class="btns"><button class="go" data-a="rSubmit" ${G.round>1&&G.guess.length<3?'disabled':''}>${G.round>1?'Lock in our intercept':'Reveal their code'}</button>${G.round>1?'<button data-a="rSkip">No idea, skip</button>':''}</div>`}
+  else if(S==='rResult'){const hit=G.guess.length===3&&eq(G.guess,G.cur),rok=!G.res;
+    a.innerHTML=`<h3>Red's code was <span class="code">${fmt(G.cur)}</span></h3>${G.round>1?`<div class="res ${hit?'good':'bad'}">${G.guess.length?`You guessed ${fmt(G.guess)}. `:''}${hit?'Intercepted. Blue takes a token.':'No intercept this time.'}</div>`:''}<div class="res ${rok?'bad':'good'}">${rok?'Red decoded their own code.':'Red fumbled their own code. Red takes a miscommunication.'}</div><div class="btns"><button class="go" data-a="next">${G.over?'See the result':'Next round'}</button></div>`}
+  else if(S==='end'){const w=G.over;a.className='card '+(w==='b'?'b':'r');a.innerHTML=`<h3>${w==='b'?'Blue wins':'Red wins'}</h3><p>${esc(G.why)}</p><p class="note">Red's keywords are now shown in their ledger. Look back at how their clues lined up.</p><p class="note">At the event, two teams of four or five play on a shared screen or the free online version. The encryptor role rotates every round, so everyone gets to write clues.</p><div class="btns"><button class="go" data-a="again">Play again</button></div>`}}
+function check(){const b=G.tok.b,r=G.tok.r;let w=null,why='';
+  if(b.i>=2){w='b';why='Blue intercepted Red twice.'}else if(r.m>=2){w='b';why='Red miscommunicated twice.'}else if(r.i>=2){w='r';why='Red intercepted Blue twice.'}else if(b.m>=2){w='r';why='Blue miscommunicated twice.'}
+  else if(G.round>=8){const s=x=>G.tok[x].i-G.tok[x].m;w=s('b')>=s('r')?'b':'r';why='Eight rounds played. Highest intercepts minus miscommunications wins.'}
+  if(w){G.over=w;G.why=why}}
+function addHist(t){G.fresh[t]=[];G.cur.forEach((d,i)=>{G.hist[t][d-1].push(G.clues[i]);G.fresh[t].push(d-1)})}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='go'||a==='next'){if(G.over){G.step='end';render();return}if(a==='next')G.round++;G.half='b';G.cur=code();G.clues=cluesFor('b',G.cur);G.guess=[];G.botGuess=G.round>1?botIntercept():null;G.step='bClues'}
+  else if(a==='d'){G.guess.push(+b.dataset.n)}
+  else if(a==='clr'){G.guess=[]}
+  else if(a==='bSubmit'){if(!eq(G.guess,G.cur))G.tok.b.m++;if(G.botGuess&&eq(G.botGuess,G.cur))G.tok.r.i++;addHist('b');G.fresh.r=[];check();G.step='bResult'}
+  else if(a==='toRed'){if(G.over){G.step='end';render();return}G.half='r';G.cur=code();G.clues=cluesFor('r',G.cur);G.guess=[];G.step='rClues'}
+  else if(a==='rSubmit'||a==='rSkip'){if(a==='rSkip')G.guess=[];if(G.round>1&&G.guess.length===3&&eq(G.guess,G.cur))G.tok.b.i++;G.res=Math.random()<.08;if(G.res)G.tok.r.m++;addHist('r');G.fresh.b=[];check();G.step='rResult'}
+  else if(a==='again'){G=fresh()}
+  render()});
+G=fresh();render();
+}
+</script>
+</body>
+</html>

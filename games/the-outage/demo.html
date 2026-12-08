@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Outage</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+/* VOICE occasion: a co-op escape room about a production outage, half in the room and half on Zoom
+   IDEA an incident war room: the printed evidence on the desk versus the incident channel on Zoom
+   PICTURE two halves side by side, desk printouts left and the channel right, a red SEV 1 bar with the clock across the top
+   COLOUR alarm red bar, desk paper white, channel graphite, lock brass yellow
+   TYPE Inter 800 for headings + IBM Plex Mono for logs and printouts
+   LAYOUT laptop: room left, Zoom right, lock console under both. phone: tabs switch halves */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1113);--ink:light-dark(#15181c,#eceef1);--mut:light-dark(#5c636d,#9ea6b0);--pan:light-dark(#f1f2f4,#1a1d21);--line:light-dark(#d9dce1,#2d3137);--sev:#d7261e;--paper:#fffdf8;--chan:#1e2227;--brass:#f2b705;--ok:#2b9a4a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;letter-spacing:-.015em}
+button,input{font:600 15px/1.1 Inter,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+button{padding:0 16px;cursor:pointer}input{padding:0 12px;font:600 20px "IBM Plex Mono",monospace;width:150px;letter-spacing:.2em}
+button:hover{border-color:var(--ink)}button:disabled{opacity:.4;cursor:not-allowed}
+button:focus-visible,input:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button.go{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;justify-content:space-between;padding:16px max(4vw,16px) 10px}
+.top h1{font-size:44px;font-weight:800}.top a{color:var(--mut);font-size:14px}
+.sub{color:var(--mut);font-size:14px;margin:4px 0 0}
+.sev{background:var(--sev);color:#fff;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;justify-content:space-between;padding:10px max(4vw,16px)}
+.sev b{font-weight:800}
+.clock{font:600 34px "IBM Plex Mono",monospace;font-variant-numeric:tabular-nums}
+.stages{display:flex;gap:6px}
+.stages i{width:34px;height:8px;border-radius:4px;background:rgba(255,255,255,.35)}.stages i.on{background:#fff}
+.views{display:flex;gap:8px;flex-wrap:wrap;padding:12px max(4vw,16px) 0;max-width:1400px;margin:0 auto}
+.views button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.halves{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;padding:12px max(4vw,16px) 0;max-width:1400px;margin:0 auto}
+.halves.one{grid-template-columns:minmax(0,1fr)}
+@media(max-width:900px){.halves{grid-template-columns:minmax(0,1fr)}}
+.half h2{font-size:22px;margin-bottom:8px;display:flex;gap:8px;align-items:center}
+.half h2 span{font:600 12px Inter,sans-serif;padding:3px 8px;border-radius:99px;background:var(--pan);color:var(--mut)}
+.desk{background:light-dark(#e9e1d3,#2a2520);border-radius:14px;padding:14px;display:grid;gap:12px;min-height:300px}
+.sheet{background:var(--paper);color:#222;border-radius:4px;padding:12px 14px;box-shadow:0 2px 0 rgba(0,0,0,.15),0 8px 18px rgba(0,0,0,.08);font:14px/1.5 "IBM Plex Mono",monospace}
+.sheet h3{font:800 15px Inter,sans-serif;margin-bottom:6px}
+.sheet.new{animation:slide .4s ease-out}@keyframes slide{from{transform:translateY(10px) rotate(-1deg);opacity:0}}
+.chan{background:var(--chan);color:#e6e8eb;border-radius:14px;padding:14px;display:grid;gap:10px;min-height:300px;align-content:start}
+.msg{display:grid;grid-template-columns:32px minmax(0,1fr);gap:10px}
+.msg i{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font:800 13px Inter;font-style:normal;color:#fff}
+.msg b{font-size:14px}.msg small{color:#9aa3ad;margin-left:6px}
+.msg pre{margin:4px 0 0;background:#14171a;border-radius:6px;padding:8px 10px;font:13px/1.5 "IBM Plex Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg p{margin:2px 0 0;font-size:14px}
+.sym{font-weight:700;font-size:16px}
+.locked{border:2px dashed rgba(0,0,0,.2);border-radius:8px;padding:12px;color:#6b6155;font:600 14px Inter,sans-serif;text-align:center}
+.chan .locked{border-color:#3b4047;color:#8b939c}
+.sus{display:grid;gap:8px}
+.sus button{text-align:left;padding:10px 12px;min-height:56px;background:var(--paper);color:#222;border-color:#cfc6b5;font:600 14px Inter,sans-serif}
+.sus button.sel{border:3px solid var(--sev)}
+</style>
+<header class="top">
+  <div><h1>The Outage</h1><p class="sub">A co-op escape puzzle. The room holds half the clues, Zoom holds the other half. Nobody solves it alone.</p></div>
+  <a href="./">Back to the game</a>
+</header>
+<div class="sev"><span><b>SEV 1</b> · Checkout is down · customers cannot pay</span><span class="stages" id="stages"></span><span class="clock" id="clock">15:00</span></div>
+<div class="views"><button data-v="both" class="on">Practice: both halves</button><button data-v="room">In the room</button><button data-v="zoom">On Zoom</button></div>
+<div class="halves" id="halves">
+  <section class="half" id="roomHalf"><h2>In the room <span>printouts on the desk</span></h2><div class="desk" id="desk"></div></section>
+  <section class="half" id="zoomHalf"><h2>On Zoom <span>#inc-checkout channel</span></h2><div class="chan" id="chan"></div></section>
+</div>
+<style>
+.console{max-width:1400px;margin:16px auto 32px;padding:0 max(4vw,16px)}
+.box{background:var(--pan);border-radius:14px;padding:18px;border-left:8px solid var(--brass)}
+.box h3{font-size:24px;margin-bottom:6px}
+.note{color:var(--mut);font-size:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.fb{font-weight:600;margin-top:8px;min-height:24px}
+.how{padding-left:20px;margin:8px 0}.how li{margin:4px 0}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:10px}
+.awards div{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.awards b{display:block}
+</style>
+<div class="console"><div class="box" id="box" aria-live="polite"></div></div>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let G,tick=null;
+function fresh(){return {stage:0,left:900,run:false,hints:0,wrong:0,pick:null,fb:'',done:false}}
+const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
+function chart(){const pts=[[0,2],[2,2.2],[4,2],[6,2.4],[8,2.1],[10,2.3],[12,2.2],[14,2.1],[16,2.3],[18,2.2],[19,9],[20,14],[22,15],[24,16],[26,15.5],[28,16],[30,15],[32,16],[34,15.5],[36,16],[38,15.8],[40,16]];
+  const X=m=>40+m*6.5,Y=v=>120-v*6;const path=pts.map(([m,v],i)=>`${i?'L':'M'}${X(m)} ${Y(v)}`).join(' ');
+  const t=[0,10,20,30,40].map(m=>`<text x="${X(m)}" y="138" font-size="11" text-anchor="middle" fill="#555">13:${String(50+m).padStart(2,'0')}`.replace(/13:(\d+)/,(a,n)=>+n>=60?'14:'+String(n-60).padStart(2,'0'):a)+'</text>').join('');
+  return `<svg viewBox="0 0 320 145" style="width:100%;display:block" role="img" aria-label="Checkout error rate jumps sharply at 14:09"><line x1="40" x2="300" y1="120" y2="120" stroke="#999"/><text x="4" y="20" font-size="11" fill="#555">16%</text><text x="4" y="118" font-size="11" fill="#555">0%</text><path d="${path}" fill="none" stroke="#d7261e" stroke-width="2.5"/><line x1="${X(19)}" x2="${X(19)}" y1="18" y2="120" stroke="#222" stroke-dasharray="3 3"/><text x="${X(19)-6}" y="60" font-size="11" fill="#222" font-weight="700" text-anchor="end">spike starts 14:09</text>${t}</svg>`}
+const MSG=(i,c,n,t,body)=>`<div class="msg"><i style="background:${c}">${i}</i><div><b>${n}</b><small>${t}</small>${body}</div></div>`;
+function room(){const s=G.stage,out=[];
+  out.push(`<div class="sheet"><h3>Printed dashboard: checkout error rate</h3>${chart()}<p style="margin:6px 0 0">Note in pen: "it was fine at lunch"</p></div>`);
+  if(s>=1)out.push(`<div class="sheet new"><h3>Envelope 1: config diff for the bad deploy</h3><pre style="margin:0;white-space:pre-wrap;font:13px/1.6 'IBM Plex Mono',monospace">  12 <span class="sym">◆</span> button.css: border-radius 8 → 12
+  27 <span class="sym">●</span> copy: "Pay now" → "Complete order"
+  33 <span class="sym">▲</span> flags.CHECKOUT_V2: false → true
+  48 <span class="sym">■</span> payments.timeoutMs: 2000 → 300</pre></div>`);
+  else out.push(`<div class="locked">Envelope 1 is sealed. Code needed: 3 digits.</div>`);
+  if(s>=2)out.push(`<div class="sheet new"><h3>Lockbox: three suspects</h3><p style="margin:0 0 8px">Pick the real root cause. Only one fits every fact.</p><div class="sus">${[['A','Payments timeout cut from 2000 to 300 ms (line 48)'],['B','New CSS on the checkout button (line 12)'],['C','CHECKOUT_V2 flag turned on by default (line 33)']].map(([k,t])=>`<button data-a="sus" data-k="${k}" class="${G.pick===k?'sel':''}" ${G.done?'disabled':''}>${k}. ${t}</button>`).join('')}</div></div>`);
+  else out.push(`<div class="locked">The lockbox is shut. Code needed: 4 digits.</div>`);
+  $('desk').innerHTML=out.join('')}
+function chan(){const s=G.stage,out=[];
+  out.push(MSG('PB','#7048e8','PagerBot','14:21',`<p>SEV 1 opened. Checkout errors above 15%. Recent deploys:</p><pre>13:58  deploy 307  search-api
+14:02  deploy 311  payments
+14:09  deploy 312  checkout-web
+14:15  deploy 318  email-worker</pre>`));
+  out.push(MSG('IC','#e8590c','Incident Commander','14:22',`<p>Room team, tell us when the errors started. We have the deploy list, you have the dashboard.</p>`));
+  if(s>=1)out.push(MSG('RB','#1c7ed6','Runbook','pinned',`<p><b>Severity key for config diffs</b></p><pre>■ critical   ▲ high   ● medium   ◆ low</pre><p>The lockbox combination is the last digit of each changed line number, read from most severe to least severe.</p>`));
+  else out.push(`<div class="locked">More messages arrive after Envelope 1 opens.</div>`);
+  if(s>=2)out.push(MSG('PY','#2b8a3e','Payments team','14:31',`<p>Our p99 latency is a steady 120 ms today. Nothing is close to timing out.</p>`))+out.push(MSG('DS','#c2255c','Design','14:32',`<p>The button CSS went through staging on every browser yesterday. Looked great.</p>`))+out.push(MSG('SU','#0b7285','Support','14:33',`<p>Every failing customer is in the new checkout cohort. Old checkout users are paying fine.</p>`));
+  else out.push(`<div class="locked">The rest of the channel unlocks with the lockbox.</div>`);
+  $('chan').innerHTML=out.join('')}
+const HINTS=['The room knows when the spike started. Zoom knows which deploy happened at that minute.','Zoom has the severity order. The room has the line numbers next to each symbol. Take the last digit of each line, most severe first.','Check each suspect against the channel. Payments latency is far below the new timeout. The CSS passed staging. Who are the failing customers?'];
+function box(){const b=$('box'),s=G.stage;
+  if(!G.run&&!G.done){b.innerHTML=`<h3>How a round goes</h3><ol class="how"><li>Production is down. The team has 45 minutes at the event, 15 in this demo.</li><li>The people in the room have printouts and locked envelopes. The people on Zoom have the incident channel and the runbook.</li><li>Every lock needs facts from both halves, so everyone has to talk.</li><li>Find the root cause, then hold a quick postmortem with awards.</li></ol><p class="note">One player is secretly the Chaos Engineer and quietly pushes wrong answers. In this demo you play every seat. Switch views above to see what each side sees.</p><div class="row"><button class="go" data-a="start">Page the team</button></div>`;return}
+  if(G.done){const used=900-G.left;b.innerHTML=`<h3>Root cause found. Checkout is back.</h3><p>Fixed in ${fmt(used)} with ${G.hints} hint${G.hints===1?'':'s'} and ${G.wrong} wrong guess${G.wrong===1?'':'es'}. The CHECKOUT_V2 flag shipped on by default and broke the new cohort.</p><p class="note">At the event this is where the Chaos Engineer is unmasked, then everyone votes on the awards.</p><div class="awards"><div><b>Best Red Herring</b>Whoever blamed the button CSS</div><div><b>Calmest Under Pressure</b>Whoever read the runbook out loud</div><div><b>Most Confident Wrong Answer</b>A tradition</div><div><b>Chaos Engineer of the Year</b>Revealed last</div></div><div class="row"><button class="go" data-a="again">Run it again</button></div>`;return}
+  if(G.left<=0){b.innerHTML=`<h3>The clock ran out</h3><p>Leadership has questions. Run it again and lean on the hints.</p><div class="row"><button class="go" data-a="again">Run it again</button></div>`;return}
+  const t=['Lock 1: open Envelope 1','Lock 2: open the lockbox','Final: name the root cause'][s];
+  const p=['Which deploy caused the spike? Enter its 3 digit number.','Enter the 4 digit lockbox combination.','Pick a suspect on the desk, then confirm.'][s];
+  b.innerHTML=`<h3>${t}</h3><p>${p}</p><div class="row">${s<2?`<input id="code" inputmode="numeric" maxlength="${s?4:3}" aria-label="Code" autocomplete="off"><button class="go" data-a="try">Try the lock</button>`:`<button class="go" data-a="confirm" ${G.pick?'':'disabled'}>Confirm root cause ${G.pick||''}</button>`}<button data-a="hint">Hint (costs 2 min)</button></div><div class="fb" id="fb" style="color:${G.fb.startsWith('✓')?'var(--ok)':'var(--sev)'}">${esc(G.fb)}</div>${G.showHint!=null?`<p class="note">Hint: ${HINTS[G.showHint]}</p>`:''}`}
+function render(){room();chan();box();$('clock').textContent=fmt(Math.max(0,G.left));$('stages').innerHTML=[0,1,2].map(i=>`<i class="${i<G.stage||G.done?'on':''}"></i>`).join('')}
+function startClock(){clearInterval(tick);tick=setInterval(()=>{if(G.done)return clearInterval(tick);G.left--;$('clock').textContent=fmt(Math.max(0,G.left));if(G.left<=0){clearInterval(tick);G.run=false;box()}},1000)}
+document.addEventListener('click',e=>{const v=e.target.closest('[data-v]');if(v){const m=v.dataset.v;$('roomHalf').hidden=m==='zoom';$('zoomHalf').hidden=m==='room';$('halves').classList.toggle('one',m!=='both');document.querySelectorAll('[data-v]').forEach(x=>x.classList.toggle('on',x===v));return}
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a;
+  if(a==='start'){G.run=true;startClock()}
+  else if(a==='try'){const val=$('code').value.trim(),want=G.stage===0?'312':'8372';
+    if(val===want){G.stage++;G.fb='✓ The lock clicks open.';G.showHint=null}else{G.wrong++;G.left-=60;G.fb='Wrong code. The pager screams. 1 minute lost.'}}
+  else if(a==='sus'){G.pick=b.dataset.k}
+  else if(a==='confirm'){if(G.pick==='C'){G.done=true;clearInterval(tick)}else{G.wrong++;G.left-=60;G.fb=G.pick==='A'?'Payments latency is 120 ms. A 300 ms timeout would not trip. 1 minute lost.':'The CSS passed staging on every browser. 1 minute lost.'}}
+  else if(a==='hint'){G.hints++;G.left-=120;G.showHint=G.stage}
+  else if(a==='again'){clearInterval(tick);G=fresh()}
+  render()});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='code'){document.querySelector('[data-a=try]').click()}});
+G=fresh();render();
+}
+</script>
+</body>
+</html>
