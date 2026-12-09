@@ -51,7 +51,7 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 ## How it works
 
 - **Host** (`?host=CODE`): the laptop on the TV. It runs the whole game engine and broadcasts the full game state about 3 times a second.
-- **Players** (`?play=CODE`): the phones. They send actions like buy, sell, swap and ready, and render whatever state the host sends.
+- **Players** (`?play=CODE`): the phones. They send actions like buy, sell, expand, trade offers and ready, and render whatever state the host sends.
 - **Transport:** Supabase Realtime broadcast on the channel `neoharbor-CODE`. Gameplay never waits on the database.
 - **Saves:** the host saves the game to localStorage every second, and to the Supabase `games` table in the background every 3 seconds (only when something changed, including the clock) and again when the tab closes.
 - **Host reload:** the game comes back from whichever save is newer. If the host was gone under 30 seconds, the game carries straight on. If longer, it comes back paused. Press Resume.
@@ -77,7 +77,7 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 1. On the TV laptop, open the site and click **Host a new game**.
 2. Share **only that browser window** in Zoom (not your whole screen), so the host controls stay private.
 3. Players scan the QR code or go to the site and type the 4-letter code.
-4. In the lobby, pick the pace (20, 30 or 40 minutes), the number of computer players (default: none), starting cash, yearly savings, business slots and the number of years, then press Start. You can also do this from the host controls.
+4. In the lobby, pick the pace (20, 30 or 40 minutes), the number of computer players (default: none), starting cash, yearly savings (and whether it grows), business slots and the number of years, then press Start. You can also do this from the host controls.
 5. Each year runs automatically:
    - tips and trades (timed);
    - deal market (timed);
@@ -93,6 +93,12 @@ No build step. It's plain HTML, CSS and JavaScript modules plus two vendored lib
 - **Money and market:** each player starts with $20,000, saves $5,000 a year and can own up to 8 businesses by default. All three can be changed (see Host controls). The market grows with the number of players and with how much cash and how many open slots they have, so a rich start lists more businesses. When slots go up, districts make room for more businesses before they get crowded.
 - **Big businesses:** from year 3 (or year 1 when players start with $40,000 or more on average), big businesses from $30,000 to $80,000 join the market. A popup announces them the first time. There are more of them when players hold a lot of spare cash.
 - **Second wave:** if the market almost sells out in its first half while players still have cash and open slots, fresh listings drop once that year.
+- **Outbid alerts:** when someone outbids you, at any point in the market, a red banner stays pinned at the top of your phone (on every tab) until you win it back or close it. It has a one-tap "Bid" button, the Market tab shows a red count, and Android phones buzz. After the market it tells you who won it.
+- **Phone deal list:** cash, free slots, profit per quarter and net worth stay pinned at the top while you scroll. Filters are by industry (Energy, Real Estate, Crypto…), "What I can afford" is on by default, and you can sort by best return, cheapest or most profit. The list is split into: outbid (take it back), your top bids, for sale, taken but you can still outbid, and a collapsed one-line list of everything owned by others that you can't act on.
+- **Trade up:** with full slots, a deal card offers "Trade up: sell X, buy for $Y". One tap sells your weakest earner to the bank (or the one you pick) and buys or outbids.
+- **Expand:** on the Mine tab, spend cash to grow a business you own: +35% sales per level, up to level 3. Level 2 costs half its list price and level 3 three quarters. It doesn't use a slot. Open during tips, the market and the year results (not while it's still being bid on). Computer players expand too.
+- **Trading:** on the Trade tab (or "Trade with…" on the leaderboard, "Offer to a player" on your business, "Ask to buy" on someone else's), pick a player and build an offer: any of your businesses plus cash for any of theirs plus cash. The other player gets a popup showing both sides with what each business earns and is worth, and can Accept, Counter (the offer opens pre-filled and reversed) or Decline. Trading is open whenever the game is running, but a business still being bid on can't change hands until the market closes. Offers expire after 3 minutes. Computer players answer right away, and sometimes make offers of their own.
+- **Year recap:** during the results, each phone shows what your businesses made that year, your cash, how much net worth grew and next year's savings.
 - **Round timers:** in Host controls (lobby or Game flow), set how long Tips and trades, the Deal market and Results last, from 15 seconds up to 10 minutes. Changes start with the next round, and a round still ends early once everyone taps "I'm done". Picking a pace resets them. During a round, +15s, +30s or +1 min adds time to the clock.
 
 ## Host controls (Game Master)
@@ -108,6 +114,7 @@ Each move shows on the big screen as breaking news. From the controls you can:
   - starting cash in the lobby: presets from $10k to $100k, or type any amount; everyone already in the lobby gets it right away;
   - during the game, a stimulus check gives every player more cash right now;
   - yearly savings, presets or any amount, any time; it applies from the next year;
+  - savings growth: flat, +10% or +20% a year;
   - business slots (5, 8, 10 or 12), any time but never below what someone already owns;
   - market size: Normal, Big or Huge, applied from the next listings.
 - **Game flow:** pause, resume, skip to the next phase or add 15 seconds.
