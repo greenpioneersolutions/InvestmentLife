@@ -71,6 +71,11 @@ export const lvMul = o => 1 + EXPAND.up * ((o.lv || 1) - 1);
 export const expandCost = o => o.s === 'BOND' || o.s === 'GOLD' || (o.lv || 1) >= EXPAND.max ? 0 : Math.round(o.P0 * EXPAND.cost[(o.lv || 1) + 1] / 100) * 100;
 // This year's savings. With growing savings on, it rises every year after year 2.
 export const savingsNow = (G, y = G.year) => Math.round((G.raise ?? RULES.RAISE) * Math.pow(1 + (G.raiseUp || 0), Math.max(0, (y || 1) - 2)) / 100) * 100;
+// Game Master moves aimed at one player. Each reason has a label and how the big screen tells it.
+export const GM_WHY = { take: { tax: ['Back taxes', 'pays X in back taxes'], suit: ['Lawsuit', 'loses a lawsuit and pays X'], fine: ['Fine', 'gets fined X'], repair: ['Repair bill', 'pays a X repair bill'] },
+  give: { aunt: ['Inheritance', 'inherits X from a distant aunt'], grant: ['City grant', 'wins a X city grant'], lotto: ['Lottery', 'wins X in the lottery'], refund: ['Tax refund', 'gets a X tax refund'] } };
+// District subsidy and tax strength: small, normal, big.
+export const GM_POW = { subsidy: [0, 6, 15, 25], tax: [0, 6, 12, 25], word: [0, 'small', 'new', 'huge'] };
 // When players can trade with each other: any time the game is running.
 export const TRADE_PHASES = ['tips', 'market', 'year', 'review'];
 // One emoji per industry, for filters and cards.
@@ -108,10 +113,10 @@ const nid = () => (++uid).toString(36) + Math.random().toString(36).slice(2, 5);
 export class Game {
   constructor(code, onChange) {
     this.onChange = onChange;
-    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', times: {}, bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, raiseUp: 0, startCash: 20000, slots: 8, mkt: 1, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], trades: [], lost: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
+    this.G = { code, phase: 'lobby', players: [], deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, scale: 1, year: 0, years: 5, pace: 'normal', times: {}, bots: '0', left: 0, q: 0, paused: false, news: 'Scan the code on your phone to join.', newsTag: 'NEWS', swan: false, rate: 0, crowdK: .75, volK: 1, costK: 1, raise: 5000, raiseUp: 0, startCash: 20000, slots: 8, mkt: 1, frozen: {}, permits: {}, double: null, gmPin: String(ri(1000, 9999)), gmSeen: 0, log: [], trades: [], lost: {}, notes: {}, gmLog: [], popH: null, pops: null, report: null, final: null, flood: [], seq: 0 };
     this.timer = setInterval(() => this.tick(), 1000);
   }
-  restore(G) { G.trades = G.trades || []; G.lost = G.lost || {}; G.notes = G.notes || {}; this.G = G; this.changed() }
+  restore(G) { G.gmLog = G.gmLog || []; G.trades = G.trades || []; G.lost = G.lost || {}; G.notes = G.notes || {}; this.G = G; this.changed() }
   destroy() { clearInterval(this.timer) }
   changed() { this.G.seq++; this.onChange && this.onChange() }
   get humans() { return this.G.players.filter(p => !p.bot) }
@@ -141,7 +146,7 @@ export class Game {
   uniqueName(want, id) { const taken = n => this.G.players.some(x => x.id !== id && x.name.toLowerCase() === n.toLowerCase());
     let nm = want, i = 2; while (taken(nm)) nm = want.slice(0, 11) + ' ' + i++; return nm }
   resetLobby() { const G = this.G, keep = this.humans.filter(p => Date.now() - (p.seen || 0) < 60000).map(p => ({ id: p.id, name: p.name, asked: p.asked, color: p.color, seen: p.seen }));
-    Object.assign(G, { phase: 'lobby', deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, year: 0, left: 0, q: 0, paused: false, next: null, alert: null, flashQ: null, news: 'New game! Same players. The host can start when ready.', swan: false, log: [], trades: [], lost: {}, notes: {}, popH: null, pops: null, report: null, final: null, flood: [], rate: 0, frozen: {}, permits: {}, double: null, newsTag: 'NEWS', bigOn: null, bigNew: null, waved: null });
+    Object.assign(G, { phase: 'lobby', deals: [], H: Object.fromEntries(IND.map(x => [x.s, 100])), startH: {}, move: {}, year: 0, left: 0, q: 0, paused: false, next: null, alert: null, flashQ: null, news: 'New game! Same players. The host can start when ready.', swan: false, log: [], trades: [], lost: {}, notes: {}, gmLog: [], popH: null, pops: null, report: null, final: null, flood: [], rate: 0, frozen: {}, permits: {}, double: null, newsTag: 'NEWS', bigOn: null, bigNew: null, waved: null });
     G.players = keep.map(k => this.mk({ ...k, bot: false, tag: '' })); this.rescale(); this.changed() }
   kick(id) { const G = this.G; G.kicked = [...(G.kicked || []), id]; G.players = G.players.filter(p => p.id !== id || p.bot); this.changed() }
   // Change how many years the game runs. In the lobby: any length. During the game: never shorter than the current year,
@@ -341,7 +346,7 @@ export class Game {
     G.phase = 'year'; G.q = 0; G.left = 1; G.players.forEach(p => p.ready = false); G.news = `Year ${G.year} begins. Watch the city.`; this.log(null, 'The deal market closes. The year begins.'); this.changed() }
   quarter(q) { const G = this.G, ev = G._qs[q], mv = {};
     IND.forEach(x => { if (x.s === 'BOND') { mv.BOND = 0; return } const e = ev && ev.e[x.s] || 0; let drag = 0; if (x.cap < 99) { const sat = count(G, x.s) / cap(G, x.s); if (sat > 1) drag = 4 * (sat - 1) } const m = e + gauss() * x.v * (G.volK ?? 1) - drag + (G.rate || 0) * ({ REAL: 1.5, TECH: 1, COIN: 2, GOLD: -1 }[x.s] ?? .5) + (G.frozen[x.s] ? 1.5 : 0); G.H[x.s] = clamp(G.H[x.s] * (1 + m / 100), 30, 260); mv[x.s] = m; G.move[x.s] = (G.H[x.s] / G.startH[x.s] - 1) * 100 });
-    const pops = {}, dbl = G.double; G.players.forEach(p => p.opps.forEach(o => { const pr = Math.round(econ(G, o).profit * (dbl === o.s ? 2 : 1)); p.cash += pr; p.income += pr; p.yearIncome += pr; o.earned += pr; pops[o.id] = pr }));
+    const pops = {}, dbl = G.double; G.players.forEach(p => p.opps.forEach(o => { const pr = Math.round(econ(G, o).profit * (dbl === o.s ? 2 : 1) * (o.bonus ? 2 : 1) * (o.skip ? 0 : 1)); delete o.bonus; delete o.skip; p.cash += pr; p.income += pr; p.yearIncome += pr; o.earned += pr; pops[o.id] = pr }));
     G.players.forEach(p => { while (p.cash < 0 && p.opps.length) { const w = [...p.opps].sort((a, b) => econ(G, a).profit - econ(G, b).profit)[0]; const v = value(G, w) * RULES.SELL; p.opps = p.opps.filter(x => x !== w); p.cash += v; this.log(p, `ran out of cash and had to sell the ${w.n}.`); this.note(p, `You ran out of cash. The bank sold your ${w.n} for ${money(v)}.`) } });
     G.double = null; G.pops = pops; G.popH = mv; G.popK = nid(); G.newsTag = 'NEWS'; G.swan = !!(ev && ev.t.startsWith('BLACK')); G.news = `Q${q + 1}: ${ev ? ev.t : 'A quiet quarter. Business as usual.'}`; if (G.swan) this.alert('BLACK SWAN', ev.t.replace('BLACK SWAN: ', ''), { e: ev.e }); this.log(null, `Q${q + 1}: ${ev ? ev.t : 'quiet quarter'}.`); this.changed() }
   endYear() { const G = this.G; G.phase = 'review'; G.newsTag = 'NEWS'; G.left = this.T('review'); G.pops = null; G.popH = null; G.swan = false;
@@ -389,16 +394,20 @@ export class Game {
         if (open) { this.addDeals(a.s, n); this.headline(`City Hall opens ${n} new business permits in ${x.d}! Fresh listings just hit the market.`, 'CITY HALL'); this.tellAll(`${n} new listings in ${x.d}`) } else { G.permits[a.s] = (G.permits[a.s] || 0) + n; this.headline(`City Hall approves ${n} new permits in ${x.d}. They hit the market next year.`, 'CITY HALL') } return done(`${n} permits in ${x.d}`) }
       case 'freeze': { if (!x || x.cap >= 99 || !live) return fail('Pick a business district during the game'); if (G.frozen[a.s]) { delete G.frozen[a.s]; this.headline(`City Hall lifts the building freeze in ${x.d}.`, 'CITY HALL'); return done('Freeze lifted') }
         G.frozen[a.s] = true; const pulled = G.deals.filter(d => d.s === a.s && !d.owner).length; G.deals = G.deals.filter(d => d.s !== a.s || d.owner); this.headline(`City Hall freezes new businesses in ${x.d}.${pulled ? ` ${pulled} listing${pulled > 1 ? 's are' : ' is'} pulled.` : ''} Owners there face less competition.`, 'CITY HALL'); return done('Froze ' + x.d) }
-      case 'subsidy': if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); this.shock({ [a.s]: 15 }, `City Hall gives ${x.d} a big subsidy. ${x.n} businesses get a boost.`, 'CITY HALL'); return done('Subsidy for ' + x.d);
-      case 'tax': if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); this.shock({ [a.s]: -12 }, `City Hall slaps a new tax on ${x.d}. ${x.n} businesses take a hit.`, 'CITY HALL'); return done('Taxed ' + x.d);
+      case 'subsidy': case 'tax': { if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); const w = [1, 2, 3].includes(+a.v) ? +a.v : 2, up = a.t === 'subsidy', e = (up ? 1 : -1) * GM_POW[a.t][w], word = GM_POW.word[w];
+        this.shock({ [a.s]: e }, up ? `City Hall gives ${x.d} a ${w === 3 ? 'huge' : w === 1 ? 'small' : 'big'} subsidy. ${x.n} businesses get a boost.` : `City Hall slaps a ${word} tax on ${x.d}. ${x.n} businesses take a ${w === 1 ? 'small ' : w === 3 ? 'big ' : ''}hit.`, 'CITY HALL');
+        this.gmNote({ kind: 'district', s: a.s, e, t: `${up ? 'Subsidy' : 'Tax'} on ${x.d} (${e > 0 ? '+' : ''}${e}%)` }); return done(`${up ? 'Subsidy for' : 'Taxed'} ${x.d} (${e > 0 ? '+' : ''}${e}%)`) }
+      case 'pcash': return this.gmCash(a);
+      case 'pbiz': return this.gmBiz(a);
+      case 'undo': return this.gmUndo(a.k);
       case 'event': { const ev = EVENTS[+a.i]; if (!ev || !live) return fail('Fire events during the game'); this.shock(ev.e, ev.t + '!', 'BREAKING'); return done(ev.t) }
       case 'swan': { const ev = SWANS[+a.i]; if (!ev || !live) return fail('Fire the Black Swan during the game'); this.shock(ev.e, ev.t.replace('BLACK SWAN: ', ''), 'BLACK SWAN'); this.tellAll('BLACK SWAN! Check the big screen.'); return done('Black Swan fired') }
       case 'scenario': { const sc = SCENARIOS[a.k]; if (!sc || !live) return fail('Pick a scenario during the game'); if (sc.rate != null) G.rate = clamp(sc.rate, -2, 2); this.shock(sc.e, sc.t, 'BREAKING'); this.tellAll(sc.n + '!'); return done(sc.n) }
       case 'rumor': { if (!x || !live) return fail('Pick a district during the game'); const t = a.up ? `Word on the street: ${x.d} is about to take off.` : `Word on the street: trouble is coming for ${x.d}.`; this.headline(t + ' Is it true?', 'RUMOR'); this.tellAll('Rumor: ' + t); return done('Rumor spread') }
       case 'flash': { if (G.phase === 'market') { const d = this.flashSale(a.s); return done('Flash sale: ' + d.n) } if (!live) return fail('Flash sales happen during the game');
         G.flashQ = a.s || 'any'; this.changed(); return done('Flash sale queued. It drops a few seconds after the market opens') }
-      case 'audit': { if (!live) return fail('Audit during the game'); const p = ranked(G)[0], amt = Math.round(Math.min(p.cash, val(G, p) * .1) / 50) * 50; if (amt <= 0) return fail(`${p.name} has no cash to take`); p.cash -= amt; this.note(p, `You were audited! You paid ${money(amt)} in back taxes.`); this.headline(`The city audits the richest player. ${p.name} pays ${money(amt)} in back taxes!`, 'CITY HALL'); return done(`Audited ${p.name}`) }
-      case 'windfall': { if (!live) return fail('Windfalls happen during the game'); const p = ranked(G).at(-1); p.cash += 6000; this.note(p, 'A distant aunt left you $6,000!'); this.headline(`${p.name} inherits $6,000 from a distant aunt. Never count them out!`, 'LUCKY BREAK'); return done(`Windfall to ${p.name}`) }
+      case 'audit': { if (!live) return fail('Audit during the game'); const p = ranked(G)[0], amt = Math.round(Math.min(p.cash, val(G, p) * .1) / 50) * 50; if (amt <= 0) return fail(`${p.name} has no cash to take`); p.cash -= amt; this.note(p, `You were audited! You paid ${money(amt)} in back taxes.`); this.gmNote({ kind: 'cash', p: p.id, v: -amt, why: 'tax', side: 'take', pub: true, t: `${p.name}: −${money(amt)} (audit)` }); this.headline(`The city audits the richest player. ${p.name} pays ${money(amt)} in back taxes!`, 'CITY HALL'); return done(`Audited ${p.name}`) }
+      case 'windfall': { if (!live) return fail('Windfalls happen during the game'); const p = ranked(G).at(-1); p.cash += 6000; this.note(p, 'A distant aunt left you $6,000!'); this.gmNote({ kind: 'cash', p: p.id, v: 6000, why: 'aunt', side: 'give', pub: true, t: `${p.name}: +$6,000 (windfall)` }); this.headline(`${p.name} inherits $6,000 from a distant aunt. Never count them out!`, 'LUCKY BREAK'); return done(`Windfall to ${p.name}`) }
       case 'double': { if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); G.double = a.s; this.headline(`Double payday in ${x.d}! Every business there pays twice next quarter.`, 'CITY HALL'); return done('Double payday in ' + x.d) }
       case 'dial': { const d = DIALS[a.k]; if (!d) return fail('Unknown setting'); G[a.k] = +a.v; const label = (d.o.find(o => o[0] === +a.v) || [0, a.v])[1]; if (live) this.headline(`${d.n} changed to ${label}.`, 'GAME MASTER'); else this.changed(); return done(`${d.n}: ${label}`) }
       case 'money': { const k = a.k, lim = MONEY[k], v = k === 'mkt' || k === 'raiseUp' ? +a.v : Math.round(+a.v); if (!lim || k === 'stimulus') return fail('Unknown setting'); if (G.phase === 'over') return fail('The game is over');
@@ -425,9 +434,43 @@ export class Game {
         this.headline(`The game isn't over! ${n === 1 ? 'One bonus year' : n + ' bonus years'} added. Year ${G.year + 1} of ${G.years} starts soon.`, 'BONUS YEARS'); this.tellAll(`Keep playing! ${n === 1 ? 'One more year' : n + ' more years'}.`); this.log(null, `${n} bonus year${n > 1 ? 's' : ''} added.`); return done(`Game runs ${G.years} years now`) }
     }
     return fail('Unknown action') }
+  // ---- Game Master moves aimed at one player, with undo ----
+  gmNote(e) { const G = this.G; G.gmLog = [...(G.gmLog || []), { k: nid(), at: G.year, ...e }].slice(-20) }
+  gmCash(a) { const G = this.G, p = G.players.find(x => x.id === a.p), fail = t => ({ ok: false, t });
+    if (!p || G.phase === 'lobby' || G.phase === 'over') return fail('Pick a player during the game'); let v = Math.round(+a.v / 100) * 100; if (!v || !(Math.abs(v) <= 1e6)) return fail('Pick an amount');
+    const side = v < 0 ? 'take' : 'give', why = GM_WHY[side][a.why] ? a.why : Object.keys(GM_WHY[side])[0], [label, how] = GM_WHY[side][why];
+    if (v < 0) { v = -Math.min(-v, Math.floor(p.cash / 100) * 100); if (!v) return fail(`${p.name} has no cash to take`) }
+    p.cash += v; const amt = money(Math.abs(v)); this.note(p, v < 0 ? `${label}: you paid ${amt}.` : `${label}: you got ${amt}!`);
+    this.gmNote({ kind: 'cash', p: p.id, v, why, side, pub: !!a.pub, t: `${p.name}: ${v < 0 ? '−' : '+'}${amt} (${label.toLowerCase()})` });
+    if (a.pub) this.headline(`${p.name} ${how.replace('X', amt)}!`, v < 0 ? 'CITY HALL' : 'LUCKY BREAK'); else this.changed();
+    return { ok: true, t: `${p.name} ${v < 0 ? 'paid' : 'got'} ${amt}${a.pub ? '' : ' (quietly)'}` } }
+  gmBiz(a) { const G = this.G, p = G.players.find(x => x.id === a.p), o = p && p.opps.find(x => x.id === a.o), fail = t => ({ ok: false, t }), m = a.m;
+    if (!o || G.phase === 'lobby' || G.phase === 'over') return fail('Pick a business during the game'); const lv = o.lv || 1, fixed = o.s === 'BOND' || o.s === 'GOLD'; let mine, pub;
+    if (m === 'up') { if (fixed) return fail("Bonds and gold don't have levels"); if (lv >= EXPAND.max) return fail('Already at the top level'); o.lv = lv + 1; mine = `City Hall upgraded your ${o.n} to level ${o.lv} for free!`; pub = `City Hall upgrades ${p.name}'s ${o.n} to level ${o.lv}.` }
+    else if (m === 'down') { if (lv <= 1) return fail('Already level 1. Try "No profit next quarter"'); o.lv = lv - 1; mine = `An inspector downgraded your ${o.n} to level ${o.lv}.`; pub = `An inspector downgrades ${p.name}'s ${o.n} to level ${o.lv}.` }
+    else if (m === 'bonus' || m === 'skip') { if (o.bonus || o.skip) return fail('This business already has a change for next quarter. Undo that first'); o[m] = 1;
+      mine = m === 'bonus' ? `A rush of customers! Your ${o.n} pays double next quarter.` : `Your ${o.n} is closed for repairs next quarter. No profit.`;
+      pub = m === 'bonus' ? `A rush of customers hits ${p.name}'s ${o.n}. It pays double next quarter!` : `${p.name}'s ${o.n} closes for repairs next quarter.` }
+    else return fail('Unknown action');
+    this.note(p, mine); const t = { up: 'level up', down: 'level down', bonus: '2× next quarter', skip: 'closed next quarter' }[m];
+    this.gmNote({ kind: 'biz', p: p.id, o: o.id, m, lv: o.lv, pub: !!a.pub, t: `${p.name}'s ${o.n}: ${t}` });
+    if (a.pub) this.headline(pub, m === 'up' || m === 'bonus' ? 'LUCKY BREAK' : 'CITY HALL'); else this.changed(); return { ok: true, t: `${o.n}: ${t}` } }
+  gmUndo(k) { const G = this.G, e = (G.gmLog || []).find(x => x.k === k), fail = t => ({ ok: false, t }); if (!e || e.undone) return fail('Nothing to undo'); if (G.phase === 'lobby' || G.phase === 'over') return fail('The game is not running');
+    const p = e.p && G.players.find(x => x.id === e.p);
+    if (e.kind === 'cash') { if (!p) return fail('That player left'); let back = -e.v; if (back < 0) back = -Math.min(-back, Math.floor(p.cash / 100) * 100); if (!back) return fail(`${p.name} has already spent it`);
+      p.cash += back; this.note(p, back > 0 ? `City Hall reversed your ${GM_WHY.take[e.why][0].toLowerCase()}. ${money(back)} back.` : `City Hall took back ${money(-back)} it gave you.`);
+      e.undone = 1; if (e.pub) this.headline(back > 0 ? `City Hall reverses ${p.name}'s ${GM_WHY.take[e.why][0].toLowerCase()}. ${money(back)} goes back.` : `City Hall takes back ${p.name}'s ${GM_WHY.give[e.why][0].toLowerCase()}.`, 'CITY HALL'); else this.changed();
+      return { ok: true, t: `Undid: ${e.t}${Math.abs(back) !== Math.abs(e.v) ? ` (only ${money(Math.abs(back))} was left)` : ''}` } }
+    if (e.kind === 'biz') { const own = G.players.find(x => x.opps.some(o => o.id === e.o)), o = own && own.opps.find(x => x.id === e.o); if (!o) return fail('That business was sold');
+      if (e.m === 'up' || e.m === 'down') { if ((o.lv || 1) !== e.lv) return fail('Its level has changed since'); o.lv = e.lv + (e.m === 'up' ? -1 : 1) }
+      else { if (!o[e.m]) return fail('That quarter already paid out'); delete o[e.m] }
+      e.undone = 1; this.note(own, `City Hall reversed the change to your ${o.n}.`); this.changed(); return { ok: true, t: 'Undid: ' + e.t } }
+    if (e.kind === 'district') { G.H[e.s] = clamp(G.H[e.s] / (1 + e.e / 100), 30, 260); if (G.startH[e.s]) G.move[e.s] = (G.H[e.s] / G.startH[e.s] - 1) * 100; e.undone = 1;
+      this.headline(`City Hall reverses the ${e.e > 0 ? 'subsidy for' : 'tax on'} ${BY[e.s].d}.`, 'CITY HALL'); return { ok: true, t: 'Undid: ' + e.t } }
+    return fail('Nothing to undo') }
   gmView() { const G = this.G, upcoming = G.phase === 'tips' || G.phase === 'market' ? (G._qs || []) : G.phase === 'year' ? (G._qs || []).slice(G.q) : [];
     return { t: 'gm', code: G.code, seq: G.seq, rate: G.rate, dials: { crowdK: G.crowdK, volK: G.volK, costK: G.costK, raise: G.raise }, frozen: G.frozen, double: G.double,
-      upcoming: upcoming.map((q, i) => ({ q: (G.phase === 'year' ? G.q : 0) + i + 1, t: q ? q.t : 'Quiet quarter', e: q ? q.e : {} })), swanYear: G.swanYear,
+      upcoming: upcoming.map((q, i) => ({ q: (G.phase === 'year' ? G.q : 0) + i + 1, t: q ? q.t : 'Quiet quarter', e: q ? q.e : {} })), swanYear: G.swanYear, gmLog: (G.gmLog || []).slice(-10).reverse().map(e => { if (e.undone || e.kind !== 'biz') return e; const o = G.players.flatMap(p => p.opps).find(x => x.id === e.o); return !o ? { ...e, gone: 'sold' } : (e.m === 'bonus' || e.m === 'skip') && !o[e.m] ? { ...e, gone: 'paid out' } : e }),
       tips: this.humans.map(p => ({ id: p.id, name: p.name, color: p.color, known: p.known.map(t => t.text) })), flashQ: G.flashQ || null,
       stats: Object.fromEntries(this.humans.map(p => { const st = this.stat(p), now = Date.now(); return [p.id, { acts: st.acts, ya: st.ya, buys: st.buys, bids: st.bids, lost: st.lost, sells: st.sells, tips: st.tips, trades: st.trades, idle: st.last ? Math.round((now - st.last) / 1000) : null, sawTips: (st.saw.tips || '').startsWith(G.year + ':'), sawMarket: st.saw.market === G.year + ':market' }] })) } }
   hostAction(a) { const G = this.G;

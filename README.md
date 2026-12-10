@@ -117,12 +117,18 @@ Each move shows on the big screen as breaking news. From the controls you can:
   - savings growth: flat, +10% or +20% a year;
   - business slots (5, 8, 10 or 12), any time but never below what someone already owns;
   - market size: Normal, Big or Huge, applied from the next listings.
+- **One player:** aim at one person instead of a whole district. Tap a player's chip, or their row in Players. It shows their rank, net worth, and how far they are ahead of or behind the players next to them.
+  - Take cash (5%, 10% or 20% of net worth, half their lead, or any amount) or give cash ($2k to $25k, half the gap to the player above, or any amount). Pick a reason: back taxes, lawsuit, fine or repair bill; or inheritance, city grant, lottery or tax refund.
+  - Before anything happens you see a preview: how much they pay or get, their new net worth, and where they land in the ranking. Nothing changes until you press Confirm. You can only take cash they have.
+  - On any one of their businesses: level up or down, pay double next quarter, or pay nothing next quarter.
+  - Choose whether the big screen announces it or only that player is told on their phone.
+  - **Your recent moves** lists your last 10 moves, including audits, windfalls and district taxes and subsidies, with an Undo button. Undo returns the cash, puts the level back, or reverses a district change. A 2x or no-profit quarter can't be undone after it pays out.
 - **Game flow:** pause, resume, skip to the next phase or add 15 seconds.
 - **Central Bank:** set the stance from very tight to very easy. Easy money lifts prices and growth, most of all in real estate, tech and crypto, and lowers running costs. Tight money does the reverse.
 - **City Hall** (pick a district):
   - open new permits for more listings now, or next year if the market is closed;
   - freeze building to pull its listings, which slowly helps current owners;
-  - give a subsidy (+15%) or add a tax (-12%);
+  - give a subsidy or add a tax, at Small (+6% / -6%), Normal (+15% / -12%) or Big (+25% / -25%) strength;
   - announce a 2x payday next quarter;
   - start a rumor, which can be true or false.
 - **Breaking news:** fire any event now, or fire an extra Black Swan.

@@ -1,4 +1,4 @@
-import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, TIMER_LIMITS, MONEY, slotsOf, clock as fmt, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap } from './engine.js';
+import { IND, BY, EVENTS, SWANS, STANCES, SCENARIOS, DIALS, RULES, TIMER_LIMITS, MONEY, slotsOf, clock as fmt, val, money, esc, ranked, heat, cityMood, crowdLabel, count, cap, econ, qProfit, GM_WHY, GM_POW, EXPAND } from './engine.js';
 import { connect, mode } from './net.js';
 import { toast, localNote, go } from './app.js';
 import { morph } from './dom.js';
@@ -7,6 +7,8 @@ import qrcode from './vendor/qrcode.mjs';
 export async function runGM(app, code, pin) {
   const id = 'gm-' + Math.random().toString(36).slice(2, 8);
   let S = null, V = null, vAt = 0, sel = 'TECH', ev = '0', flashS = 'any', deadline = 0, net, bad = false;
+  // One-player controls: who is picked, a cash move waiting for Confirm, the reason, and whether the big screen announces it. pow is district tax strength.
+  let who = null, pend = null, why = { take: 'tax', give: 'aunt' }, pub = true, pow = 2;
   const $ = s => document.getElementById(s);
   app.innerHTML = `${localNote()}<div class="gm"><header class="gmhead"><div><h1>Game <span>Master</span> · ${esc(code)}</h1><div class="sub" id="gsub">Connecting…</div></div><div style="display:flex;gap:8px;align-items:center"><div class="ph-time" id="gtime" style="font:800 24px Sora"></div><button id="gpause" data-g="pause" hidden>⏸ Pause</button></div></header><div id="gbody"><p class="note" style="padding:20px">Looking for game ${esc(code)}. Keep the host screen open.</p></div></div>`;
   const act = a => net.send({ t: 'gmAct', id, pin, a });
@@ -70,7 +72,38 @@ export async function runGM(app, code, pin) {
     const chip = (c, t) => `<span class="gchip ${c}">${t}</span>`;
     return `<section class="gmsec" style="--c:#141a22"><h2>Players</h2><p class="note" style="margin-top:0">${sum}</p>${r.map((p, i) => { const st = p.bot ? null : stat(p.id), n = needs(p);
       const chips = p.bot ? chip('mut', 'computer') : [!p.online ? chip('bad', '○ offline') : '', choosing ? (p.ready ? chip('ok', '✓ done') : chip('wait', 'deciding…')) : '', S.phase === 'tips' && st ? (st.sawTips ? chip('ok', 'read tips') : chip('bad', 'tips not opened')) : '', S.phase === 'market' && st && !st.sawMarket ? chip('bad', 'market not opened') : '', n.some(x => x[0] === 'Quiet') ? chip('bad', 'quiet') : ''].join('');
-      return `<div class="prow ${p.bot ? 'bot' : ''}" style="--c:${p.color}"><span class="rk">${i + 1}</span><div class="pn"><b>${esc(p.name)}</b> ${chips}</div><div class="pv"><b>${money(val(S, p))}</b><small class="${p.yearIncome >= 0 ? 'up' : 'down'}">${p.yearIncome >= 0 ? '+' : ''}${money(p.yearIncome)} this year</small></div><div class="pm">${money(p.cash)} cash · ${p.opps.length} business${p.opps.length === 1 ? '' : 'es'}${p.opps.length ? ` (${[...new Set(p.opps.map(o => BY[o.s].d))].join(', ')})` : ''}${st ? ` · last tap ${ago(st.idle)}` : ''}</div></div>` }).join('')}</section>` }
+      return `<div class="prow ${p.bot ? 'bot' : ''}" style="--c:${p.color};cursor:pointer" data-g="who" data-p="${p.id}" data-jump="1" title="Open ${esc(p.name)} in One player"><span class="rk">${i + 1}</span><div class="pn"><b>${esc(p.name)}</b> ${chips}</div><div class="pv"><b>${money(val(S, p))}</b><small class="${p.yearIncome >= 0 ? 'up' : 'down'}">${p.yearIncome >= 0 ? '+' : ''}${money(p.yearIncome)} this year</small></div><div class="pm">${money(p.cash)} cash · ${p.opps.length} business${p.opps.length === 1 ? '' : 'es'}${p.opps.length ? ` (${[...new Set(p.opps.map(o => BY[o.s].d))].join(', ')})` : ''}${st ? ` · last tap ${ago(st.idle)}` : ''}</div></div>` }).join('')}</section>` }
+  // ---- One player: take or give cash with a preview first, nudge one business, and undo anything. ----
+  const k$ = v => Math.abs(v) >= 1000 ? (v < 0 ? '−' : '') + '$' + (Math.round(Math.abs(v) / 100) / 10).toString().replace(/\.0$/, '') + 'k' : money(v);
+  const r500 = v => Math.max(500, Math.round(v / 500) * 500);
+  function after(p, d) { const r = ranked(S), nv = q => val(S, q) + (q.id === p.id ? d : 0), r2 = [...r].sort((a, b) => nv(b) - nv(a)), i = r.indexOf(p), j = r2.indexOf(p), up = r2[j - 1], dn = r2[j + 1];
+    const where = j === i ? `Still #${j + 1}` : j > i ? `Drops to #${j + 1}` : `Moves up to #${j + 1}`;
+    return `${where}${up ? `, ${money(nv(up) - nv(p))} behind ${esc(up.name)}` : ''}${dn ? `, ${money(nv(p) - nv(dn))} ahead of ${esc(dn.name)}` : ''}.` }
+  function logHTML() { const L = V && V.gmLog || []; if (!L.length) return '';
+    return `<h3 class="gh">Your recent moves</h3>${L.map(e => `<div class="glog ${e.undone ? 'off' : ''}"><span>${e.at ? `Y${e.at} · ` : ''}${esc(e.t)}${e.pub === false ? ' <small>quiet</small>' : ''}</span>${e.undone ? '<small>undone</small>' : e.gone ? `<small>${e.gone}</small>` : `<button data-g="undo" data-k="${e.k}">Undo</button>`}</div>`).join('')}` }
+  function ctlHTML() { if (!['tips', 'market', 'year', 'review'].includes(S.phase)) return ''; const r = ranked(S); let p = r.find(x => x.id === who) || r[0]; if (!p) return ''; who = p.id;
+    const i = r.indexOf(p), nw = val(S, p), up = r[i - 1], dn = r[i + 1], gap = q => Math.abs(val(S, q) - nw);
+    const chips = `<div class="dchips">${r.map((q, j) => `<button style="--c:${q.color}" class="${q.id === p.id ? 'on' : ''}" data-g="who" data-p="${q.id}">#${j + 1} ${esc(q.name)} · ${k$(val(S, q))}</button>`).join('')}</div>`;
+    const stand = `<p class="note" style="margin-top:8px"><b style="color:${p.color}">${esc(p.name)}</b> is <b>#${i + 1} of ${r.length}</b> · net worth <b>${money(nw)}</b> · ${money(p.cash)} cash · ${money(qProfit(S, p))} profit a quarter${up ? ` · <b class="down">${money(gap(up))} behind ${esc(up.name)}</b>` : ''}${dn ? ` · <b class="up">${money(gap(dn))} ahead of ${esc(dn.name)}</b>` : ''}</p>`;
+    const pick = (v, l) => `<button class="${pend && pend.v === v ? 'on' : ''}" data-g="pick" data-v="${v}" data-l="${esc(l)}">${l}</button>`;
+    const takes = [[.05, '5%'], [.1, '10%'], [.2, '20%']].map(([f, l]) => [-r500(nw * f), `${l} · ${k$(r500(nw * f))}`]); if (i === 0 && dn && gap(dn) >= 1000) takes.push([-r500(gap(dn) / 2), `Half their lead · ${k$(r500(gap(dn) / 2))}`]);
+    const gives = [2000, 5000, 10000, 25000].map(v => [v, '+' + k$(v)]); if (up && gap(up) >= 1000) gives.push([r500(gap(up) / 2), `Half the gap to #${i} · ${k$(r500(gap(up) / 2))}`]);
+    const reasons = side => `<div class="seg sm">${Object.entries(GM_WHY[side]).map(([k, [l]]) => `<button class="${why[side] === k ? 'on' : ''}" data-g="why" data-k="${side}" data-v="${k}">${l}</button>`).join('')}</div>`;
+    const custom = side => `<div class="gmrow"><input type="number" inputmode="numeric" min="0" step="500" id="in-${side}" placeholder="Any amount"><button data-g="pick" data-side="${side}" data-in="in-${side}">Preview</button></div>`;
+    let prev = ''; if (pend) { const take = pend.v < 0, real = take ? -Math.min(-pend.v, Math.floor(p.cash / 100) * 100) : pend.v, [label] = GM_WHY[take ? 'take' : 'give'][why[take ? 'take' : 'give']];
+      prev = `<div class="gprev ${take ? 'take' : 'give'}">${real ? `<b>${esc(p.name)} ${take ? 'pays' : 'gets'} ${money(Math.abs(real))}</b> (${label.toLowerCase()}${pub ? ', announced on the big screen' : ', only they are told'}).<br>Net worth ${money(nw)} → <b>${money(nw + real)}</b>. ${after(p, real)}${take && real !== pend.v ? `<br><small>They only have ${money(p.cash)} in cash, so that is the most you can take.</small>` : ''}` : `<b>${esc(p.name)} has no cash to take.</b> Try a business below instead.`}
+        <div class="seg">${real ? `<button class="${take ? 'danger' : 'sun'}" data-g="pcash">Confirm</button>` : ''}<button data-g="pcancel">Cancel</button></div></div>` }
+    const biz = p.opps.map(o => { const lv = o.lv || 1, pr = econ(S, o).profit, fixed = o.s === 'BOND' || o.s === 'GOLD', at = l => econ(S, { ...o, lv: l }).profit - pr, sgn = v => (v >= 0 ? '+' : '−') + money(Math.abs(v));
+      const flag = o.bonus ? '<span class="gchip ok">2× next quarter</span>' : o.skip ? '<span class="gchip bad">closed next quarter</span>' : '';
+      return `<div class="gbiz" style="--c:${BY[o.s].c}"><div><b>${esc(o.n)}</b> <small>${BY[o.s].d}${fixed ? '' : ` · level ${lv}`}</small> ${flag}<div class="note" style="margin:0">${pr >= 0 ? '+' : ''}${money(pr)} a quarter · worth ${money(Math.round(val(S, { cash: 0, opps: [o] })))}</div></div>
+        <div class="seg sm">${fixed ? '' : `<button data-g="pbiz" data-o="${o.id}" data-m="up" ${lv >= EXPAND.max ? 'disabled' : ''}>Level up${lv < EXPAND.max ? ` (${sgn(at(lv + 1))}/qtr)` : ''}</button><button data-g="pbiz" data-o="${o.id}" data-m="down" ${lv <= 1 ? 'disabled' : ''}>Level down${lv > 1 ? ` (${sgn(at(lv - 1))}/qtr)` : ''}</button>`}<button data-g="pbiz" data-o="${o.id}" data-m="bonus" ${o.bonus || o.skip ? 'disabled' : ''}>2× next quarter</button><button class="danger" data-g="pbiz" data-o="${o.id}" data-m="skip" ${o.bonus || o.skip ? 'disabled' : ''}>No profit next quarter</button></div></div>` }).join('');
+    return `<section class="gmsec" id="pctl" style="--c:#d6336c"><h2>One player</h2><p class="note" style="margin-top:0">Aim at one person instead of a whole district. Cash moves show you the result first, and anything here can be undone.</p>${chips}${stand}
+      <p class="note" style="margin:10px 0 0;font-weight:600">Who hears about it</p><div class="seg"><button class="${pub ? 'on' : ''}" data-g="pub" data-v="1">Announce on the big screen</button><button class="${pub ? '' : 'on'}" data-g="pub" data-v="0">Only tell ${esc(p.name)}</button></div>
+      <p class="note" style="margin:12px 0 0;font-weight:600">Take cash</p>${reasons('take')}<div class="seg">${takes.map(([v, l]) => pick(v, l)).join('')}</div>${custom('take')}
+      <p class="note" style="margin:12px 0 0;font-weight:600">Give cash</p>${reasons('give')}<div class="seg">${gives.map(([v, l]) => pick(v, l)).join('')}</div>${custom('give')}
+      ${prev}
+      <p class="note" style="margin:12px 0 0;font-weight:600">${esc(p.name)}'s businesses</p>${biz || '<p class="note">Owns nothing yet.</p>'}<p class="note" style="margin:4px 0 0">Level changes last. "2×" and "No profit" hit only the next quarter's payout. Percentages are of net worth.</p>
+      ${logHTML()}</section>` }
   function godHTML() { return `<section class="gmsec" style="--c:#141a22"><h2>God view</h2><p class="note">Only you see this.</p>
       <h3 class="gh">Coming up this year</h3>${V && V.upcoming.length ? `<div class="tl">${V.upcoming.map(u => { const swan = u.t.startsWith('BLACK SWAN'); return `<div class="tli ${swan ? 'swan' : ''}"><span class="q">Q${u.q}</span><div><b>${esc(u.t.replace('BLACK SWAN: ', swan ? '🦢 ' : ''))}</b><div class="fx">${Object.entries(u.e).map(([k, v]) => `<span class="${v > 0 ? 'up' : 'down'}" style="--c:${BY[k].c}">${BY[k].d} ${v > 0 ? '▲' : '▼'}${Math.abs(v)}%</span>`).join('') || '<span class="mut">No big moves</span>'}</div></div></div>` }).join('')}</div>` : '<p class="note">Nothing scheduled right now. Events show here during tips and the market.</p>'}
       <h3 class="gh">Everyone's secret tips</h3><div class="tipgrid">${V ? V.tips.map(p => `<div class="tipc" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.known.map(t => `<div>${esc(t)}</div>`).join('') || '<div class="mut">No tips yet</div>'}</div>`).join('') : ''}</div></section>` }
@@ -91,7 +124,7 @@ export async function runGM(app, code, pin) {
     const nextLabel = { tips: 'Open the market', market: 'Close the market', year: 'Skip to results', review: S.year >= S.years ? 'Show final results' : 'Start next year' }[S.phase];
     const dis = live ? '' : 'disabled';
     const x = BY[sel];
-    morph(body, `${S.phase !== 'lobby' ? playersHTML() : ''}
+    morph(body, `${S.phase !== 'lobby' ? playersHTML() : ''}${ctlHTML()}
     <section class="gmsec" style="--c:#3b6cf6"><h2>${S.phase === 'lobby' ? 'Game setup' : 'Game flow'}</h2>${S.phase === 'lobby' ? setupHTML() : S.phase === 'over' ? overHTML() : `<div class="seg"><button class="${S.paused ? 'sun' : ''}" data-g="pause">${S.paused ? 'Resume' : 'Pause'}</button><button data-g="next">${nextLabel}</button></div><div class="seg">${[[15, '+15s'], [30, '+30s'], [60, '+1 min']].map(([v, l]) => `<button data-g="time" data-v="${v}" ${['tips', 'market', 'review'].includes(S.phase) ? '' : 'disabled'}>${l}</button>`).join('')}</div>${flowExtras()}`}</section>
 
     ${moneyHTML()}
@@ -100,9 +133,9 @@ export async function runGM(app, code, pin) {
 
     <section class="gmsec" style="--c:#e64980"><h2>Scenarios</h2><p class="note">One tap reshapes the whole city.</p><div class="seg">${Object.entries(SCENARIOS).map(([k, sc]) => `<button data-g="scenario" data-k="${k}" ${dis}>${sc.n}</button>`).join('')}</div></section>
 
-    <section class="gmsec" style="--c:#ffc93c"><h2>City Hall</h2><p class="note">Pick a district, then act on it.</p><div class="dchips">${IND.filter(x => x.s !== 'BOND').map(x => `<button style="--c:${x.c}" class="${sel === x.s ? 'on' : ''}" data-g="sel" data-s="${x.s}">${x.d}${S.frozen && S.frozen[x.s] ? ' ❄' : ''}</button>`).join('')}</div>
+    <section class="gmsec" style="--c:#ffc93c"><h2>City Hall</h2><p class="note">Pick a district, then act on it. This hits everyone who owns there. To aim at one player, use One player above.</p><div class="dchips">${IND.filter(x => x.s !== 'BOND').map(x => `<button style="--c:${x.c}" class="${sel === x.s ? 'on' : ''}" data-g="sel" data-s="${x.s}">${x.d}${S.frozen && S.frozen[x.s] ? ' ❄' : ''}</button>`).join('')}</div>
       ${live ? `<p class="note" style="margin-top:8px"><b style="color:${x.c}">${x.d}</b>: ${heat(S, sel)[0]} (${Math.round(S.H[sel])}) · ${x.cap >= 99 ? 'no limit' : `${count(S, sel)} businesses, room for ${cap(S, sel)} · ${crowdLabel(S, sel)}`}</p>` : ''}
-      <div class="seg">${x.cap < 99 ? `<button data-g="permits" ${dis}>Open new permits</button><button data-g="freeze" ${dis}>${S.frozen && S.frozen[sel] ? 'Lift the freeze' : 'Freeze building'}</button>` : ''}<button data-g="subsidy" ${dis}>Subsidy (boost)</button><button data-g="tax" ${dis}>New tax (hit)</button><button data-g="double" ${dis}>2× payday next quarter</button><button data-g="rumor" data-up="1" ${dis}>Rumor: boom coming</button><button data-g="rumor" data-up="0" ${dis}>Rumor: trouble coming</button></div></section>
+      <div class="seg">${x.cap < 99 ? `<button data-g="permits" ${dis}>Open new permits</button><button data-g="freeze" ${dis}>${S.frozen && S.frozen[sel] ? 'Lift the freeze' : 'Freeze building'}</button>` : ''}<button data-g="subsidy" ${dis}>Subsidy (+${GM_POW.subsidy[pow]}%)</button><button data-g="tax" ${dis}>Tax (−${GM_POW.tax[pow]}%)</button><button data-g="double" ${dis}>2× payday next quarter</button><button data-g="rumor" data-up="1" ${dis}>Rumor: boom coming</button><button data-g="rumor" data-up="0" ${dis}>Rumor: trouble coming</button></div><p class="note" style="margin:8px 0 0;font-weight:600">Subsidy and tax strength</p><div class="seg sm">${[[1, 'Small'], [2, 'Normal'], [3, 'Big']].map(([v, l]) => `<button class="${pow === v ? 'on' : ''}" data-g="pow" data-v="${v}">${l} · ${GM_POW.tax[v]}–${GM_POW.subsidy[v]}%</button>`).join('')}</div>${V && V.gmLog && V.gmLog.some(e => e.kind === 'district' && !e.undone) ? '<p class="note" style="margin:4px 0 0">Undo a subsidy or tax under One player → Your recent moves.</p>' : ''}</section>
 
     <section class="gmsec" style="--c:#ff7a45"><h2>Breaking news</h2><p class="note">Fires right now. The map moves and everyone sees it.</p><div class="gmrow"><select data-sel="ev">${EVENTS.map((e, i) => `<option value="${i}" ${ev === String(i) ? 'selected' : ''}>${esc(e.t)}</option>`).join('')}</select><button class="go" data-g="event" ${dis}>Fire</button></div>
       <p class="note" style="margin-top:12px"><b>Black Swan.</b> ${!V ? '' : V.swanYear && V.swanYear >= S.year ? `The game already has one planned in year ${V.swanYear}. ` : V.swanYear ? 'The planned one already hit. ' : 'No Black Swan is planned. '}Fire ${V && V.swanYear && V.swanYear >= S.year ? 'another' : 'one'} if the room gets cocky.</p><div class="seg">${SWANS.map((s, i) => `<button class="danger" data-g="swan" data-i="${i}" ${dis}>${esc(s.t.replace('BLACK SWAN: ', ''))}</button>`).join('')}</div></section>
@@ -120,10 +153,19 @@ export async function runGM(app, code, pin) {
 
   app.addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (!b || b.disabled) return; const g = b.dataset.g;
     if (g === 'sel') { sel = b.dataset.s; render(); return }
+    if (g === 'who') { if (who !== b.dataset.p) pend = null; who = b.dataset.p; render(); if (b.dataset.jump) $('pctl')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); return }
+    if (g === 'why') { why[b.dataset.k] = b.dataset.v; render(); return }
+    if (g === 'pub') { pub = b.dataset.v === '1'; render(); return }
+    if (g === 'pow') { pow = +b.dataset.v; render(); return }
+    if (g === 'pcancel') { pend = null; render(); return }
+    if (g === 'pick') { let v = +b.dataset.v; if (b.dataset.in) { const inp = $(b.dataset.in), n = Math.round(+(inp && inp.value.trim()) / 100) * 100; if (!(n > 0)) { toast('Type an amount first'); return } v = b.dataset.side === 'take' ? -n : n; inp.value = ''; inp.blur() } pend = { v }; render(); return }
+    if (g === 'pcash') { if (!pend || !who) return; act({ t: 'pcash', p: who, v: pend.v, why: why[pend.v < 0 ? 'take' : 'give'], pub }); pend = null; render(); return }
+    if (g === 'pbiz') { act({ t: 'pbiz', p: who, o: b.dataset.o, m: b.dataset.m, pub }); return }
+    if (g === 'undo') { act({ t: 'undo', k: b.dataset.k }); return }
     const a = { t: g }; if (b.dataset.v != null) a.v = b.dataset.v;
     if (b.dataset.in) { const inp = $(b.dataset.in), v = inp && inp.value.trim(); if (!v || !(+v >= 0)) { toast('Type an amount first'); return } a.v = v; inp.value = ''; inp.blur() } if (b.dataset.k) a.k = b.dataset.k; if (b.dataset.i) a.i = b.dataset.i;
     if (['permits', 'freeze', 'subsidy', 'tax', 'double', 'rumor'].includes(g)) a.s = sel; if (g === 'rumor') a.up = b.dataset.up === '1';
-    if (g === 'event') a.i = ev; if (g === 'flash') a.s = flashS;
+    if (g === 'subsidy' || g === 'tax') a.v = pow; if (g === 'event') a.i = ev; if (g === 'flash') a.s = flashS;
     act(a) });
   app.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.gmrow input')) { e.preventDefault(); e.target.nextElementSibling.click() } });
   app.addEventListener('change', e => { const s = e.target.closest('[data-sel]'); if (!s) return; if (s.dataset.sel === 'ev') ev = s.value; else flashS = s.value; s.blur() });
