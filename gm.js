@@ -8,7 +8,7 @@ export async function runGM(app, code, pin) {
   const id = 'gm-' + Math.random().toString(36).slice(2, 8);
   let S = null, V = null, vAt = 0, sel = 'TECH', ev = '0', flashS = 'any', deadline = 0, net, bad = false;
   // One-player controls: who is picked, a cash move waiting for Confirm, the reason, and whether the big screen announces it. pow is district tax strength.
-  let who = null, pend = null, why = { take: 'tax', give: 'aunt' }, pub = true, pow = 2;
+  let cu = null, who = null, pend = null, why = { take: 'tax', give: 'aunt' }, pub = true, pow = 2;
   const $ = s => document.getElementById(s);
   app.innerHTML = `${localNote()}<div class="gm"><header class="gmhead"><div><h1>Game <span>Master</span> · ${esc(code)}</h1><div class="sub" id="gsub">Connecting…</div></div><div style="display:flex;gap:8px;align-items:center"><div class="ph-time" id="gtime" style="font:800 24px Sora"></div><button id="gpause" data-g="pause" hidden>⏸ Pause</button></div></header><div id="gbody"><p class="note" style="padding:20px">Looking for game ${esc(code)}. Keep the host screen open.</p></div></div>`;
   const act = a => net.send({ t: 'gmAct', id, pin, a });
@@ -104,6 +104,15 @@ export async function runGM(app, code, pin) {
       ${prev}
       <p class="note" style="margin:12px 0 0;font-weight:600">${esc(p.name)}'s businesses</p>${biz || '<p class="note">Owns nothing yet.</p>'}<p class="note" style="margin:4px 0 0">Level changes last. "2×" and "No profit" hit only the next quarter's payout. Percentages are of net worth.</p>
       ${logHTML()}</section>` }
+  // Catch-up tax: the leader pays part of their lead over second place, so they always stay first and nobody else pays.
+  function catchHTML() { const head = '<p class="note" style="margin:14px 0 0;font-weight:600">Catch-up tax</p>', r = ranked(S), p = r[0], q = r[1];
+    if (!['tips', 'market', 'year', 'review'].includes(S.phase) || !q) return `${head}<p class="note" style="margin:4px 0 0">During the game, the leader pays part of their lead over second place.</p>`;
+    const lead = val(S, p) - val(S, q); if (lead < 1000) return `${head}<p class="note" style="margin:4px 0 0">${esc(p.name)} and ${esc(q.name)} are nearly tied, so there is no lead to tax.</p>`;
+    const cash = Math.floor(p.cash / 100) * 100, want = f => Math.round(lead * f / 100 / 100) * 100, amt = f => Math.min(want(f), cash);
+    let prev = ''; if (cu) { const a = amt(cu); prev = `<div class="gprev take">${a ? `<b>${esc(p.name)} pays ${money(a)}</b>, announced on the big screen.<br>Lead over ${esc(q.name)}: ${money(lead)} → <b>${money(lead - a)}</b>. Still #1.${a < want(cu) ? `<br><small>They only have ${money(p.cash)} in cash, so that is the most they can pay.</small>` : ''}` : `<b>${esc(p.name)} has no cash to pay it.</b> Try their businesses under One player.`}
+      <div class="seg">${a ? '<button class="danger" data-g="catchup">Confirm</button>' : ''}<button data-g="cucancel">Cancel</button></div></div>` }
+    return `${head}<p class="note" style="margin:4px 0 0"><b style="color:${p.color}">${esc(p.name)}</b> leads ${esc(q.name)} by <b>${money(lead)}</b>. This takes part of that lead from their cash. Nobody else pays, and they stay in first place.</p>
+      <div class="seg">${[25, 50, 75].map(f => `<button class="${cu === f ? 'on' : ''}" data-g="cu" data-v="${f}">${f}% of the lead · ${k$(amt(f))}</button>`).join('')}</div>${prev}` }
   function godHTML() { return `<section class="gmsec" style="--c:#141a22"><h2>God view</h2><p class="note">Only you see this.</p>
       <h3 class="gh">Coming up this year</h3>${V && V.upcoming.length ? `<div class="tl">${V.upcoming.map(u => { const swan = u.t.startsWith('BLACK SWAN'); return `<div class="tli ${swan ? 'swan' : ''}"><span class="q">Q${u.q}</span><div><b>${esc(u.t.replace('BLACK SWAN: ', swan ? '🦢 ' : ''))}</b><div class="fx">${Object.entries(u.e).map(([k, v]) => `<span class="${v > 0 ? 'up' : 'down'}" style="--c:${BY[k].c}">${BY[k].d} ${v > 0 ? '▲' : '▼'}${Math.abs(v)}%</span>`).join('') || '<span class="mut">No big moves</span>'}</div></div></div>` }).join('')}</div>` : '<p class="note">Nothing scheduled right now. Events show here during tips and the market.</p>'}
       <h3 class="gh">Everyone's secret tips</h3><div class="tipgrid">${V ? V.tips.map(p => `<div class="tipc" style="--c:${p.color}"><b>${esc(p.name)}</b>${p.known.map(t => `<div>${esc(t)}</div>`).join('') || '<div class="mut">No tips yet</div>'}</div>`).join('') : ''}</div></section>` }
@@ -142,7 +151,7 @@ export async function runGM(app, code, pin) {
 
     <section class="gmsec" style="--c:#c77700"><h2>Flash sale</h2><p class="note">Drops one business at 40% off with a big popup on the shared screen. First tap wins. Computer players react in a few seconds. If the market is closed, queue it and it drops 5 seconds after the market opens.</p><div class="gmrow"><select data-sel="flash"><option value="any">Any district</option>${biz.map(x => `<option value="${x.s}" ${flashS === x.s ? 'selected' : ''}>${x.d}</option>`).join('')}</select><button class="sun" data-g="flash" ${mk || (live && !(V && V.flashQ)) ? '' : 'disabled'}>${mk ? 'Drop it now' : V && V.flashQ ? '✓ Queued for the market' : live ? 'Queue for the next market' : 'During the game'}</button></div></section>
 
-    <section class="gmsec" style="--c:#7950f2"><h2>Twists</h2><div class="seg"><button data-g="audit" ${dis}>Audit the leader${live && lead ? ` (${esc(lead.name)})` : ''}</button><button data-g="windfall" ${dis}>Windfall to last place${live && last ? ` (${esc(last.name)})` : ''}</button></div></section>
+    <section class="gmsec" style="--c:#7950f2"><h2>Twists</h2><div class="seg"><button data-g="audit" ${dis}>Audit the leader${live && lead ? ` (${esc(lead.name)})` : ''}</button><button data-g="windfall" ${dis}>Windfall to last place${live && last ? ` (${esc(last.name)})` : ''}</button></div>${catchHTML()}</section>
 
     <section class="gmsec" style="--c:#868e96"><h2>Difficulty dials</h2>${Object.entries(DIALS).map(([k, d]) => `<p class="note" style="margin:10px 0 0;font-weight:600">${d.n}</p><div class="seg">${d.o.map(([v, l]) => `<button class="${S[k] === v ? 'on' : ''}" data-g="dial" data-k="${k}" data-v="${v}">${l}</button>`).join('')}</div>`).join('')}</section>
 
@@ -158,6 +167,9 @@ export async function runGM(app, code, pin) {
     if (g === 'pub') { pub = b.dataset.v === '1'; render(); return }
     if (g === 'pow') { pow = +b.dataset.v; render(); return }
     if (g === 'pcancel') { pend = null; render(); return }
+    if (g === 'cu') { cu = +b.dataset.v; render(); return }
+    if (g === 'cucancel') { cu = null; render(); return }
+    if (g === 'catchup') { if (!cu) return; act({ t: 'catchup', v: cu }); cu = null; render(); return }
     if (g === 'pick') { let v = +b.dataset.v; if (b.dataset.in) { const inp = $(b.dataset.in), n = Math.round(+(inp && inp.value.trim()) / 100) * 100; if (!(n > 0)) { toast('Type an amount first'); return } v = b.dataset.side === 'take' ? -n : n; inp.value = ''; inp.blur() } pend = { v }; render(); return }
     if (g === 'pcash') { if (!pend || !who) return; act({ t: 'pcash', p: who, v: pend.v, why: why[pend.v < 0 ? 'take' : 'give'], pub }); pend = null; render(); return }
     if (g === 'pbiz') { act({ t: 'pbiz', p: who, o: b.dataset.o, m: b.dataset.m, pub }); return }

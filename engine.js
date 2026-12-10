@@ -72,7 +72,7 @@ export const expandCost = o => o.s === 'BOND' || o.s === 'GOLD' || (o.lv || 1) >
 // This year's savings. With growing savings on, it rises every year after year 2.
 export const savingsNow = (G, y = G.year) => Math.round((G.raise ?? RULES.RAISE) * Math.pow(1 + (G.raiseUp || 0), Math.max(0, (y || 1) - 2)) / 100) * 100;
 // Game Master moves aimed at one player. Each reason has a label and how the big screen tells it.
-export const GM_WHY = { take: { tax: ['Back taxes', 'pays X in back taxes'], suit: ['Lawsuit', 'loses a lawsuit and pays X'], fine: ['Fine', 'gets fined X'], repair: ['Repair bill', 'pays a X repair bill'] },
+export const GM_WHY = { take: { tax: ['Back taxes', 'pays X in back taxes'], suit: ['Lawsuit', 'loses a lawsuit and pays X'], fine: ['Fine', 'gets fined X'], repair: ['Repair bill', 'pays a X repair bill'], catch: ['Catch-up tax', 'pays X in catch-up tax'] },
   give: { aunt: ['Inheritance', 'inherits X from a distant aunt'], grant: ['City grant', 'wins a X city grant'], lotto: ['Lottery', 'wins X in the lottery'], refund: ['Tax refund', 'gets a X tax refund'] } };
 // District subsidy and tax strength: small, normal, big.
 export const GM_POW = { subsidy: [0, 6, 15, 25], tax: [0, 6, 12, 25], word: [0, 'small', 'new', 'huge'] };
@@ -397,6 +397,11 @@ export class Game {
       case 'subsidy': case 'tax': { if (!x || !live || a.s === 'BOND') return fail('Pick a district during the game'); const w = [1, 2, 3].includes(+a.v) ? +a.v : 2, up = a.t === 'subsidy', e = (up ? 1 : -1) * GM_POW[a.t][w], word = GM_POW.word[w];
         this.shock({ [a.s]: e }, up ? `City Hall gives ${x.d} a ${w === 3 ? 'huge' : w === 1 ? 'small' : 'big'} subsidy. ${x.n} businesses get a boost.` : `City Hall slaps a ${word} tax on ${x.d}. ${x.n} businesses take a ${w === 1 ? 'small ' : w === 3 ? 'big ' : ''}hit.`, 'CITY HALL');
         this.gmNote({ kind: 'district', s: a.s, e, t: `${up ? 'Subsidy' : 'Tax'} on ${x.d} (${e > 0 ? '+' : ''}${e}%)` }); return done(`${up ? 'Subsidy for' : 'Taxed'} ${x.d} (${e > 0 ? '+' : ''}${e}%)`) }
+      case 'catchup': { if (!live) return fail('The catch-up tax works during the game'); const r = ranked(G), p = r[0], q = r[1]; if (!q) return fail('It needs at least two players');
+        const f = [25, 50, 75].includes(+a.v) ? +a.v : 50, lead = val(G, p) - val(G, q); if (lead < 1000) return fail(`${p.name} and ${q.name} are nearly tied`);
+        const want = Math.round(lead * f / 100 / 100) * 100, amt = Math.min(want, Math.floor(p.cash / 100) * 100); if (!amt) return fail(`${p.name} has no cash to pay it. Try their businesses under One player`);
+        const share = { 25: 'a quarter', 50: 'half', 75: 'three quarters' }[f];
+        return this.gmCash({ p: p.id, v: -amt, why: 'catch', pub: true }, `Catch-up tax! ${p.name} pays ${money(amt)}, ${amt < want ? 'all their cash' : share + ' of their lead'} over ${q.name}. The lead drops to ${money(lead - amt)}.`) }
       case 'pcash': return this.gmCash(a);
       case 'pbiz': return this.gmBiz(a);
       case 'undo': return this.gmUndo(a.k);
@@ -436,13 +441,13 @@ export class Game {
     return fail('Unknown action') }
   // ---- Game Master moves aimed at one player, with undo ----
   gmNote(e) { const G = this.G; G.gmLog = [...(G.gmLog || []), { k: nid(), at: G.year, ...e }].slice(-20) }
-  gmCash(a) { const G = this.G, p = G.players.find(x => x.id === a.p), fail = t => ({ ok: false, t });
+  gmCash(a, news) { const G = this.G, p = G.players.find(x => x.id === a.p), fail = t => ({ ok: false, t });
     if (!p || G.phase === 'lobby' || G.phase === 'over') return fail('Pick a player during the game'); let v = Math.round(+a.v / 100) * 100; if (!v || !(Math.abs(v) <= 1e6)) return fail('Pick an amount');
     const side = v < 0 ? 'take' : 'give', why = GM_WHY[side][a.why] ? a.why : Object.keys(GM_WHY[side])[0], [label, how] = GM_WHY[side][why];
     if (v < 0) { v = -Math.min(-v, Math.floor(p.cash / 100) * 100); if (!v) return fail(`${p.name} has no cash to take`) }
     p.cash += v; const amt = money(Math.abs(v)); this.note(p, v < 0 ? `${label}: you paid ${amt}.` : `${label}: you got ${amt}!`);
     this.gmNote({ kind: 'cash', p: p.id, v, why, side, pub: !!a.pub, t: `${p.name}: ${v < 0 ? '−' : '+'}${amt} (${label.toLowerCase()})` });
-    if (a.pub) this.headline(`${p.name} ${how.replace('X', amt)}!`, v < 0 ? 'CITY HALL' : 'LUCKY BREAK'); else this.changed();
+    if (a.pub) this.headline(news || `${p.name} ${how.replace('X', amt)}!`, v < 0 ? 'CITY HALL' : 'LUCKY BREAK'); else this.changed();
     return { ok: true, t: `${p.name} ${v < 0 ? 'paid' : 'got'} ${amt}${a.pub ? '' : ' (quietly)'}` } }
   gmBiz(a) { const G = this.G, p = G.players.find(x => x.id === a.p), o = p && p.opps.find(x => x.id === a.o), fail = t => ({ ok: false, t }), m = a.m;
     if (!o || G.phase === 'lobby' || G.phase === 'over') return fail('Pick a business during the game'); const lv = o.lv || 1, fixed = o.s === 'BOND' || o.s === 'GOLD'; let mine, pub;

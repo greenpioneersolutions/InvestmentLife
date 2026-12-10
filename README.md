@@ -135,6 +135,7 @@ Each move shows on the big screen as breaking news. From the controls you can:
 - **Flash sale:** drop one business at 40% off while the market is open.
 - **Scenarios:** Boom Times, Recession, Gold Rush, Crypto Winter or Tourist Season.
 - **Twists:** audit the leader (they pay up to 10% of their net worth from cash), or give a $6,000 windfall to last place.
+- **Catch-up tax** (under Twists): the leader pays 25%, 50% or 75% of their lead over second place, from their cash. Nobody else pays, and since it's only part of the lead they always stay in first. You see the new lead before you confirm, it's always announced on the big screen, and you can undo it under Your recent moves.
 - **Difficulty dials:** crowding, market swings and running costs.
 - **God view:** this year's coming events, everyone's secret tips and full standings.
 
